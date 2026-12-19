@@ -48,5 +48,6 @@ def test_detects_nesting_crossing_and_same_span_overlap() -> None:
         "strict_nesting": 1,
         "partial_crossing": 1,
         "same_span_different_types": 1,
+        "same_span_same_type": 0,
     }
     assert analysis["candidate_rules"]["multi_layer"]["entities_removed"] == 0

@@ -87,11 +87,25 @@ def _prepare_scierc_canonical() -> int:
     return 0
 
 
+def _prepare_scierc_ner() -> int:
+    from rke.data.ner import prepare_scierc_ner
+
+    config = _read_config(PROJECT_ROOT / "configs" / "models" / "baselines.json")
+    result = prepare_scierc_ner(
+        PROJECT_ROOT / "data" / "interim" / "scierc",
+        PROJECT_ROOT / "data" / "processed" / "scierc" / "v1" / "ner",
+        PROJECT_ROOT,
+        int(config["seed"]),
+    )
+    print(json.dumps(result["manifest"]["verification"], ensure_ascii=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m rke.cli")
     subparsers = parser.add_subparsers(dest="command", required=True)
     prepare_scierc = subparsers.add_parser("prepare-scierc")
-    prepare_scierc.add_argument("--stage", choices=("canonical",), required=True)
+    prepare_scierc.add_argument("--stage", choices=("canonical", "ner"), required=True)
     for command in ("prepare-scier", "train-crf", "train-re", "ingest-pdf"):
         subparsers.add_parser(command)
     audit = subparsers.add_parser("audit-data")
@@ -110,7 +124,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "audit-data":
         return _audit_data(args.corpus)
     if args.command == "prepare-scierc":
-        return _prepare_scierc_canonical()
+        if args.stage == "canonical":
+            return _prepare_scierc_canonical()
+        return _prepare_scierc_ner()
     if args.command == "evaluate":
         raise SystemExit("L'évaluation réelle sera implémentée à l'étape 5.")
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")

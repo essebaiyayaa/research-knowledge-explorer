@@ -209,6 +209,8 @@ def _classify_pair(first: Mapping[str, Any], second: Mapping[str, Any]) -> tuple
     if not _overlaps(first, second):
         return None
     if first["start"] == second["start"] and first["end"] == second["end"]:
+        if first["type"] == second["type"]:
+            return "same_span_same_type", (first["type"], second["type"])
         return "same_span_different_types", tuple(sorted((first["type"], second["type"])))
     if first["start"] <= second["start"] and second["end"] <= first["end"]:
         return "strict_nesting", (first["type"], second["type"])
@@ -232,6 +234,35 @@ def _simulate_selection(entities: list[dict[str, Any]], rule: str) -> set[str]:
         if not any(_overlaps(entity, selected) for selected in kept):
             kept.append(entity)
     return {entity["id"] for entity in kept}
+
+
+def select_flat_entities(entities: list[Mapping[str, Any]]) -> tuple[list[Mapping[str, Any]], list[Mapping[str, Any]]]:
+    """Applique la règle SciERC : spans les plus longs, sans recouvrement.
+
+    Les spans utilisent la convention canonique locale `[start, end)`. Les
+    entités fournies ne sont jamais modifiées.
+    """
+
+    def overlaps_half_open(first: Mapping[str, Any], second: Mapping[str, Any]) -> bool:
+        return max(first["token_start"], second["token_start"]) < min(first["token_end"], second["token_end"])
+
+    ordered = sorted(
+        entities,
+        key=lambda entity: (
+            -(entity["token_end"] - entity["token_start"]),
+            entity["token_start"],
+            entity["token_end"],
+            entity["original_index"],
+        ),
+    )
+    kept: list[Mapping[str, Any]] = []
+    dropped: list[Mapping[str, Any]] = []
+    for entity in ordered:
+        if any(overlaps_half_open(entity, selected) for selected in kept):
+            dropped.append(entity)
+        else:
+            kept.append(entity)
+    return kept, dropped
 
 
 def analyze_scierc_overlaps(documents: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
@@ -342,6 +373,7 @@ def analyze_scierc_overlaps(documents: Iterable[Mapping[str, Any]]) -> dict[str,
             "strict_nesting": counts["strict_nesting"],
             "partial_crossing": counts["partial_crossing"],
             "same_span_different_types": counts["same_span_different_types"],
+            "same_span_same_type": counts["same_span_same_type"],
         },
         "type_pairs_by_nature": {
             nature: [
@@ -384,12 +416,13 @@ def prepare_scierc_canonical(raw_directory: Path, interim_directory: Path, seed:
     sample = random.Random(seed).sample(all_entities, k=min(20, len(all_entities)))
     sample_records = []
     sentence_lookup = {
-        (sentence["doc_id"], sentence["sentence_id"]): sentence
+        (split, sentence["doc_id"], sentence["sentence_id"]): sentence
         for split in split_results
         for sentence in _load_jsonl(interim_directory / split / "sentences.jsonl")
     }
     for entity in sample:
-        sentence = sentence_lookup[(entity["doc_id"], entity["sentence_id"])]
+        split = entity["entity_id"].split("/", 3)[1]
+        sentence = sentence_lookup[(split, entity["doc_id"], entity["sentence_id"])]
         sample_records.append(
             {
                 "entity_id": entity["entity_id"],
