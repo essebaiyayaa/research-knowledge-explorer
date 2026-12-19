@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "graph_sentence_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "doc_id", "source_doc_id", "split", "sentence_id", "text", "tokens", "page", "source"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "doc_id": {"type": "string", "pattern": "^[^/#]+$"},
+    "source_doc_id": {"type": "string", "minLength": 1},
+    "split": {"enum": ["train", "dev", "test"]},
+    "sentence_id": {"type": "string", "pattern": "^[^/#]+$"},
+    "text": {"type": "string"},
+    "tokens": {"type": "array", "items": {"type": "string"}},
+    "page": {"type": "null"},
+    "source": {"const": "gold-annotation"}
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "graph_relation_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "relation_id", "doc_id", "source_doc_id", "split", "sentence_id", "evidence_sentence", "page", "head_entity_id", "tail_entity_id", "original_label", "graph_label", "symmetric", "model_name", "model_version", "is_gold", "score"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "relation_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#r[0-9]+$"},
+    "doc_id": {"type": "string", "pattern": "^[^/#]+$"},
+    "source_doc_id": {"type": "string", "minLength": 1},
+    "split": {"enum": ["train", "dev", "test"]},
+    "sentence_id": {"type": "string", "pattern": "^[^/#]+$"},
+    "evidence_sentence": {"type": "string", "minLength": 1},
+    "page": {"type": "null"},
+    "head_entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
+    "tail_entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
+    "original_label": {"type": "string", "minLength": 1},
+    "graph_label": {"type": "string", "pattern": "^[A-Z_]+$"},
+    "symmetric": {"type": "boolean"},
+    "model_name": {"const": "gold-annotation"},
+    "model_version": {"const": "scierc-v1"},
+    "is_gold": {"const": true},
+    "score": {"type": "null"}
+  }
+}

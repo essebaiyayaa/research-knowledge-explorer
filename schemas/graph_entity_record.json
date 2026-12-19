@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "graph_entity_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "entity_id", "canonical_id", "doc_id", "source_doc_id", "split", "sentence_id", "text", "original_type", "graph_type", "graph_display_type", "token_start", "token_end", "page", "model_name", "model_version", "is_gold", "score"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
+    "canonical_id": {"type": "null"},
+    "doc_id": {"type": "string", "pattern": "^[^/#]+$"},
+    "source_doc_id": {"type": "string", "minLength": 1},
+    "split": {"enum": ["train", "dev", "test"]},
+    "sentence_id": {"type": "string", "pattern": "^[^/#]+$"},
+    "text": {"type": "string", "minLength": 1},
+    "original_type": {"type": "string", "minLength": 1},
+    "graph_type": {"type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_]+$"},
+    "graph_display_type": {"type": "string", "minLength": 1},
+    "token_start": {"type": "integer", "minimum": 0},
+    "token_end": {"type": "integer", "minimum": 1},
+    "page": {"type": "null"},
+    "model_name": {"const": "gold-annotation"},
+    "model_version": {"const": "scierc-v1"},
+    "is_gold": {"const": true},
+    "score": {"type": "null"}
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "graph_document_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "doc_id", "source_doc_id", "split", "title", "doi", "arxiv_id", "year", "venue", "openalex_id", "status", "status_message"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "doc_id": {"type": "string", "pattern": "^[^/#]+$"},
+    "source_doc_id": {"type": "string", "minLength": 1},
+    "split": {"enum": ["train", "dev", "test"]},
+    "title": {"type": "null"},
+    "doi": {"type": "null"},
+    "arxiv_id": {"type": "null"},
+    "year": {"type": "null"},
+    "venue": {"type": "null"},
+    "openalex_id": {"type": "null"},
+    "status": {"const": "done"},
+    "status_message": {"type": "null"}
+  }
+}

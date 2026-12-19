@@ -1,0 +1,7 @@
+{
+  "Task": {"graph_type": "Task", "display_name": "Task"},
+  "Method": {"graph_type": "Method", "display_name": "Method"},
+  "Metric": {"graph_type": "Metric", "display_name": "Metric"},
+  "Material": {"graph_type": "Dataset", "display_name": "Dataset"},
+  "OtherScientificTerm": {"graph_type": "OtherTerm", "display_name": "Other term"}
+}
