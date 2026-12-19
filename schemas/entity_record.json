@@ -9,6 +9,7 @@
     "entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
     "canonical_id": {"type": ["string", "null"]},
     "doc_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
+    "source_doc_id": {"type": ["string", "null"], "minLength": 1},
     "sentence_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
     "text": {"type": "string", "minLength": 1},
     "type": {"type": "string", "minLength": 1},

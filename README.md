@@ -68,3 +68,7 @@ Les cinq JSON Schema versionnés se trouvent dans `schemas/`. Ils sont maintenus
 Les données SciERC/SciER, poids, PDF, sorties d'exécution et `.env` sont ignorés par Git. Copier `.env.example` vers `.env` uniquement lorsqu'une phase requiert `OPENALEX_API_KEY`.
 
 Les données devront être téléchargées et auditées à la phase suivante ; aucun corpus réel n'est inclus dans ce dépôt.
+
+## Licences des corpus
+
+Le fichier `LICENSE` du dépôt SciER téléchargé indique GPL-3.0. La page officielle SciERC liée dans le manifeste fournit les archives brutes et traitées, sans préciser de licence sur cette page. Les données brutes et traitées restent exclues du dépôt public.

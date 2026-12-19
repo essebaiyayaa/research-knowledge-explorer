@@ -9,6 +9,7 @@
     "corpus": {"type": "string", "minLength": 1},
     "split": {"type": "string", "enum": ["train", "dev", "test", "test_ood", "inference"]},
     "doc_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
+    "source_doc_id": {"type": ["string", "null"], "minLength": 1},
     "sentence_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
     "tokens": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
     "text": {"type": "string"},

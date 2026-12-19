@@ -4,7 +4,7 @@
 
 Tous les enregistrements portent `schema_version: "1.0"`. Les fichiers de `schemas/` sont la source de vérité et sont validés avec JSON Schema Draft 2020-12. Un changement incompatible impose une nouvelle version majeure et une migration explicite.
 
-Un exemple utilise `corpus/split/doc_id/sentence_id`. Les identifiants d'entité et de relation sont respectivement `corpus/split/doc_id/sentence_id#e<k>` et `corpus/split/doc_id/sentence_id#r<k>`. `doc_id` et `sentence_id` ne doivent contenir ni `/` ni `#`. Pour un DOI ou un nom de fichier, `rke.ids.safe_source_id` produit un slug normalisé suivi d'un préfixe SHA-256 stable ; le texte source complet reste dans les métadonnées, pas dans cet identifiant technique.
+Un exemple utilise `corpus/split/doc_id/sentence_id`. Les identifiants d'entité et de relation sont respectivement `corpus/split/doc_id/sentence_id#e<k>` et `corpus/split/doc_id/sentence_id#r<k>`. `doc_id` et `sentence_id` ne doivent contenir ni `/` ni `#`. Pour une valeur qui contient un caractère hors de `[A-Za-z0-9._-]`, dont un DOI, un nom de fichier, un espace ou une parenthèse, `rke.ids.safe_record_component` utilise `safe_source_id` : slug normalisé puis préfixe SHA-256 stable. La valeur brute est conservée dans `source_doc_id` des enregistrements de phrase, d'entité et de document.
 
 Les offsets de tokens sont des intervalles `[token_start, token_end)` : `token_start` est inclus et `token_end` est exclu. Si les offsets de caractères sont disponibles, `char_start` et `char_end` correspondent respectivement au début du premier token et à la fin du dernier token du span.
 
@@ -18,11 +18,11 @@ L'entraînement et l'évaluation gardent strictement le label fourni par le corp
 
 | Label du corpus | Label paquet graphe |
 |---|---|
-| `USED-FOR` | `USED_FOR` |
-| `EVALUATE-FOR` | `EVALUATE_FOR` |
-| tout autre label avec `-` | même label avec `-` remplacé par `_` |
+| `USED-FOR` (SciERC) | `USED_FOR` |
+| `Part-Of` (SciER) | `PART_OF` |
+| tout autre label avec `-` | même label en majuscules avec `-` remplacé par `_` |
 
-Le mapping s'applique uniquement aux relations SciERC retenues pour le graphe. Les relations propres à SciER ne sont pas chargées dans Neo4j dans la décision par défaut actuelle.
+Les labels des corpus restent dans leur casse exacte jusqu'aux métriques. Le mapping s'applique uniquement à la frontière du graphe et aux relations SciERC retenues pour le graphe. Les relations propres à SciER ne sont pas chargées dans Neo4j dans la décision par défaut actuelle.
 
 ## Types pour le graphe
 

@@ -8,6 +8,7 @@ import re
 
 _UNSAFE_ID_COMPONENT = re.compile(r"[/#]")
 _SLUG_PART = re.compile(r"[^a-z0-9]+")
+_SIMPLE_ID_COMPONENT = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 def _require_safe_component(name: str, value: str) -> str:
@@ -33,6 +34,14 @@ def safe_source_id(value: str) -> str:
     return f"{slug[:48]}-{digest}"
 
 
+def safe_record_component(value: str) -> str:
+    """Conserve une composante simple ou la rend sûre de façon déterministe."""
+
+    if not value:
+        raise ValueError("La composante source ne peut pas être vide.")
+    return value if _SIMPLE_ID_COMPONENT.fullmatch(value) else safe_source_id(value)
+
+
 def build_example_id(corpus: str, split: str, doc_id: str, sentence_id: str) -> str:
     """Construit ``corpus/split/doc_id/sentence_id``."""
 
@@ -40,8 +49,8 @@ def build_example_id(corpus: str, split: str, doc_id: str, sentence_id: str) -> 
         (
             _require_safe_component("corpus", corpus),
             _require_safe_component("split", split),
-            _require_safe_component("doc_id", doc_id),
-            _require_safe_component("sentence_id", sentence_id),
+            _require_safe_component("doc_id", safe_record_component(doc_id)),
+            _require_safe_component("sentence_id", safe_record_component(sentence_id)),
         )
     )
 

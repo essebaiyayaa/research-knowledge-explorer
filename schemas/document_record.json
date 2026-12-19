@@ -7,6 +7,7 @@
   "properties": {
     "schema_version": {"const": "1.0"},
     "document_id": {"type": "string", "minLength": 1},
+    "source_doc_id": {"type": ["string", "null"], "minLength": 1},
     "pdf_sha256": {"type": ["string", "null"]},
     "title": {"type": ["string", "null"]},
     "doi": {"type": ["string", "null"]},
