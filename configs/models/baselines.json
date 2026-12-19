@@ -1,0 +1,5 @@
+{
+  "seed": 42,
+  "negative_ratio": null,
+  "negative_sampling_seed": 42
+}

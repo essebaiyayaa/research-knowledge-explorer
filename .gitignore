@@ -14,7 +14,7 @@ data/interim/
 data/processed/
 artifacts/*
 !artifacts/data_audit_*.json
-models/
+/models/
 *.pt
 *.ckpt
 *.pdf

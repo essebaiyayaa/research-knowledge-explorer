@@ -1,0 +1,24 @@
+{
+  "corpus": "scierc",
+  "entity_types": [
+    "Generic",
+    "Material",
+    "Method",
+    "Metric",
+    "OtherScientificTerm",
+    "Task"
+  ],
+  "relation_labels": [
+    "COMPARE",
+    "CONJUNCTION",
+    "EVALUATE-FOR",
+    "FEATURE-OF",
+    "HYPONYM-OF",
+    "PART-OF",
+    "USED-FOR"
+  ],
+  "symmetric_relation_labels": [
+    "COMPARE",
+    "CONJUNCTION"
+  ]
+}
