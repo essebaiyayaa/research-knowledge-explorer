@@ -204,5 +204,1283 @@
       },
       "coreference_clusters": 195
     }
+  },
+  "canonical_preparation": {
+    "seed": 42,
+    "canonical_counts": {
+      "train": {
+        "documents": 350,
+        "sentences": 1861,
+        "entities": 5598,
+        "relations": 3219,
+        "coreference_documents": 350,
+        "coreference_clusters": 720,
+        "unresolved_relation_endpoints": 0,
+        "ambiguous_relation_endpoints": 0
+      },
+      "dev": {
+        "documents": 50,
+        "sentences": 275,
+        "entities": 811,
+        "relations": 455,
+        "coreference_documents": 50,
+        "coreference_clusters": 100,
+        "unresolved_relation_endpoints": 0,
+        "ambiguous_relation_endpoints": 0
+      },
+      "test": {
+        "documents": 100,
+        "sentences": 551,
+        "entities": 1685,
+        "relations": 974,
+        "coreference_documents": 100,
+        "coreference_clusters": 195,
+        "unresolved_relation_endpoints": 0,
+        "ambiguous_relation_endpoints": 0
+      }
+    },
+    "manual_sample": [
+      {
+        "entity_id": "scierc/train/ICCV_2005_50_abs/1#e0",
+        "text": "approach",
+        "type": "Generic",
+        "phrase": "We present an approach that can learn an object category from just its name , by utilizing the raw output of image search engines available on the Internet .",
+        "source_span_inclusive": [
+          25,
+          25
+        ],
+        "local_span_exclusive": [
+          3,
+          4
+        ]
+      },
+      {
+        "entity_id": "scierc/train/E06-1035/0#e1",
+        "text": "spoken multiparty dialogue",
+        "type": "Material",
+        "phrase": "In this paper , we investigate the problem of automatically predicting segment boundaries in spoken multiparty dialogue .",
+        "source_span_inclusive": [
+          14,
+          16
+        ],
+        "local_span_exclusive": [
+          14,
+          17
+        ]
+      },
+      {
+        "entity_id": "scierc/train/CVPR_1998_10_abs/2#e2",
+        "text": "estimates",
+        "type": "Generic",
+        "phrase": "In this paper , we show how the lack of temporal consistency associated with such estimates can undermine the validity of the dominant motion assumption , leading to oscillation between different scene interpretations and poor registration .",
+        "source_span_inclusive": [
+          90,
+          90
+        ],
+        "local_span_exclusive": [
+          15,
+          16
+        ]
+      },
+      {
+        "entity_id": "scierc/dev/ICASSP_2011_598_abs/6#e0",
+        "text": "measures",
+        "type": "Generic",
+        "phrase": "All measures gave less accurate predictions of intelligibility for synthetic speech than have previously been found for natural speech ; in particular the SII measure .",
+        "source_span_inclusive": [
+          125,
+          125
+        ],
+        "local_span_exclusive": [
+          1,
+          2
+        ]
+      },
+      {
+        "entity_id": "scierc/train/ECCV_2016_215_abs/4#e1",
+        "text": "guidance image",
+        "type": "Material",
+        "phrase": "In contrast to existing methods that consider only the guidance image , our method can selectively transfer salient structures that are consistent in both guidance and target images .",
+        "source_span_inclusive": [
+          93,
+          94
+        ],
+        "local_span_exclusive": [
+          9,
+          11
+        ]
+      },
+      {
+        "entity_id": "scierc/train/NIPS_2002_10_abs/4#e3",
+        "text": "domain",
+        "type": "Generic",
+        "phrase": "Our approach is based on the use of a relational probability model to define a generative model for the domain , including models of author and title corruption and a probabilistic citation grammar .",
+        "source_span_inclusive": [
+          93,
+          93
+        ],
+        "local_span_exclusive": [
+          19,
+          20
+        ]
+      },
+      {
+        "entity_id": "scierc/train/P05-1032/0#e1",
+        "text": "phrase-based statistical machine translation",
+        "type": "Task",
+        "phrase": "In this paper we describe a novel data structure for phrase-based statistical machine translation which allows for the retrieval of arbitrarily long phrases while simultaneously using less memory than is required by current decoder implementations .",
+        "source_span_inclusive": [
+          10,
+          13
+        ],
+        "local_span_exclusive": [
+          10,
+          14
+        ]
+      },
+      {
+        "entity_id": "scierc/train/CVPR_2008_259_abs/8#e4",
+        "text": "pattern recognition",
+        "type": "Task",
+        "phrase": "The experimental results show that SRDA works well on recognition and classification , implying that semi-Riemannian geometry is a promising new tool for pattern recognition and machine learning .",
+        "source_span_inclusive": [
+          200,
+          201
+        ],
+        "local_span_exclusive": [
+          23,
+          25
+        ]
+      },
+      {
+        "entity_id": "scierc/dev/E99-1023/0#e3",
+        "text": "information retrieval",
+        "type": "Task",
+        "phrase": "Dividing sentences in chunks of words is a useful preprocessing step for parsing , information extraction and information retrieval .",
+        "source_span_inclusive": [
+          17,
+          18
+        ],
+        "local_span_exclusive": [
+          17,
+          19
+        ]
+      },
+      {
+        "entity_id": "scierc/train/P05-3030/1#e0",
+        "text": "It",
+        "type": "Generic",
+        "phrase": "It enables us to select a concise set of reading texts -LRB- from a target corpus -RRB- that contains all the target vocabulary to be learned .",
+        "source_span_inclusive": [
+          12,
+          12
+        ],
+        "local_span_exclusive": [
+          0,
+          1
+        ]
+      },
+      {
+        "entity_id": "scierc/train/ICASSP_2016_14_abs/3#e7",
+        "text": "distribution of speech and NSI",
+        "type": "OtherScientificTerm",
+        "phrase": "It is achieved by deriving the inter-sensor data ratio model of an AVS in bispectrum domain -LRB- BISDR -RRB- and exploring the favorable properties of bispectrum , such as zero value of Gaussian process and different distribution of speech and NSI .",
+        "source_span_inclusive": [
+          106,
+          110
+        ],
+        "local_span_exclusive": [
+          36,
+          41
+        ]
+      },
+      {
+        "entity_id": "scierc/dev/ICASSP_2011_598_abs/4#e0",
+        "text": "measures",
+        "type": "Generic",
+        "phrase": "The measures were compared with subjective intelligibility scores obtained in listening tests .",
+        "source_span_inclusive": [
+          86,
+          86
+        ],
+        "local_span_exclusive": [
+          1,
+          2
+        ]
+      },
+      {
+        "entity_id": "scierc/test/J86-4002/0#e0",
+        "text": "human-machine interactions",
+        "type": "Task",
+        "phrase": "The goal of this work is the enrichment of human-machine interactions in a natural language environment .",
+        "source_span_inclusive": [
+          9,
+          10
+        ],
+        "local_span_exclusive": [
+          9,
+          11
+        ]
+      },
+      {
+        "entity_id": "scierc/train/L08-1110/3#e2",
+        "text": "vector components",
+        "type": "Method",
+        "phrase": "This paper describes a number of methods for elaborating statistical feature functions from some of the vector components .",
+        "source_span_inclusive": [
+          83,
+          84
+        ],
+        "local_span_exclusive": [
+          16,
+          18
+        ]
+      },
+      {
+        "entity_id": "scierc/train/E95-1021/1#e1",
+        "text": "statistical model",
+        "type": "Method",
+        "phrase": "We imposed a time limit on our experiment : the amount of time spent on the design of our constraint system was about the same as the time we used to train and test the easy-to-implement statistical model .",
+        "source_span_inclusive": [
+          60,
+          61
+        ],
+        "local_span_exclusive": [
+          36,
+          38
+        ]
+      },
+      {
+        "entity_id": "scierc/train/A97-1042/1#e2",
+        "text": "positions of topic-bearing sentences",
+        "type": "OtherScientificTerm",
+        "phrase": "It describes the automated training and evaluation of an Optimal Position Policy , a method of locating the likely positions of topic-bearing sentences based on genre-specific regularities of discourse structure .",
+        "source_span_inclusive": [
+          37,
+          40
+        ],
+        "local_span_exclusive": [
+          19,
+          23
+        ]
+      },
+      {
+        "entity_id": "scierc/train/CVPR_2016_406_abs/6#e2",
+        "text": "problem",
+        "type": "Generic",
+        "phrase": "We train our models on a dataset of urban aerial imagery consisting of ` same ' and ` different ' pairs , collected for this purpose , and characterize the problem via a human study with annotations from Amazon Mechanical Turk .",
+        "source_span_inclusive": [
+          152,
+          152
+        ],
+        "local_span_exclusive": [
+          30,
+          31
+        ]
+      },
+      {
+        "entity_id": "scierc/train/IJCAI_2001_12_abs/1#e0",
+        "text": "deep link structures",
+        "type": "OtherScientificTerm",
+        "phrase": "Simply replacing graphics with text and reformatting tables does not solve the problem , because deep link structures can still require minutes to traverse .",
+        "source_span_inclusive": [
+          40,
+          42
+        ],
+        "local_span_exclusive": [
+          15,
+          18
+        ]
+      },
+      {
+        "entity_id": "scierc/train/ICCV_2015_403_abs/3#e0",
+        "text": "aging dictionaries",
+        "type": "Method",
+        "phrase": "First , beyond the aging dictionaries , each subject may have extra personalized facial characteristics , e.g. mole , which are invariant in the aging process .",
+        "source_span_inclusive": [
+          83,
+          84
+        ],
+        "local_span_exclusive": [
+          4,
+          6
+        ]
+      },
+      {
+        "entity_id": "scierc/train/E83-1021/2#e0",
+        "text": "operations",
+        "type": "Generic",
+        "phrase": "In this sense , operations on SI-Nets are not merely isomorphic to single epistemological objects , but can be viewed as a simulation of processes on a different level , that pertaining to the conceptual system of NL .",
+        "source_span_inclusive": [
+          59,
+          59
+        ],
+        "local_span_exclusive": [
+          4,
+          5
+        ]
+      }
+    ],
+    "overlap_analysis_by_split": {
+      "train": {
+        "pair_counts_by_nature": {
+          "strict_nesting": 61,
+          "partial_crossing": 0,
+          "same_span_different_types": 0
+        },
+        "type_pairs_by_nature": {
+          "strict_nesting": [
+            {
+              "first_role_type": "Material",
+              "second_role_type": "Material",
+              "count": 1
+            },
+            {
+              "first_role_type": "Method",
+              "second_role_type": "Method",
+              "count": 11
+            },
+            {
+              "first_role_type": "Method",
+              "second_role_type": "OtherScientificTerm",
+              "count": 3
+            },
+            {
+              "first_role_type": "OtherScientificTerm",
+              "second_role_type": "Generic",
+              "count": 1
+            },
+            {
+              "first_role_type": "OtherScientificTerm",
+              "second_role_type": "Material",
+              "count": 2
+            },
+            {
+              "first_role_type": "OtherScientificTerm",
+              "second_role_type": "Method",
+              "count": 2
+            },
+            {
+              "first_role_type": "OtherScientificTerm",
+              "second_role_type": "OtherScientificTerm",
+              "count": 9
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "Generic",
+              "count": 2
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "Material",
+              "count": 7
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "Method",
+              "count": 3
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "OtherScientificTerm",
+              "count": 12
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "Task",
+              "count": 8
+            }
+          ]
+        },
+        "entities_affected": 114,
+        "entities_affected_share": 0.020364415862808145,
+        "candidate_rules": {
+          "longest": {
+            "entities_removed": 61,
+            "entities_removed_share": 0.010896748838871026,
+            "gold_relations_losing_an_endpoint": 15,
+            "ner_recall_ceiling": 0.989103251161129
+          },
+          "shortest": {
+            "entities_removed": 53,
+            "entities_removed_share": 0.00946766702393712,
+            "gold_relations_losing_an_endpoint": 42,
+            "ner_recall_ceiling": 0.9905323329760629
+          },
+          "priority": {
+            "entities_removed": 60,
+            "entities_removed_share": 0.010718113612004287,
+            "gold_relations_losing_an_endpoint": 16,
+            "ner_recall_ceiling": 0.9892818863879957
+          },
+          "multi_layer": {
+            "entities_removed": 0,
+            "entities_removed_share": 0.0,
+            "gold_relations_losing_an_endpoint": 0,
+            "ner_recall_ceiling": 1.0,
+            "max_layers_required": 2
+          }
+        },
+        "examples": [
+          {
+            "doc_key": "CVPR_2003_18_abs",
+            "sentence_id": 2,
+            "text": "Based on this assumption , firstly we derived the dimensionality reduction and density estimation algorithm for unsupervised learning of object intrinsic representation , the obtained non-rigid part of object state reduces even to 2 dimensions .",
+            "first": [
+              59,
+              64,
+              "Task"
+            ],
+            "second": [
+              62,
+              64,
+              "Method"
+            ]
+          },
+          {
+            "doc_key": "CVPR_2003_18_abs",
+            "sentence_id": 6,
+            "text": "Experiments show that the learned tracker performs much better than existing trackers on the tracking of complex non-rigid motions such as fish twisting with self-occlusion and large inter-frame lip motion .",
+            "first": [
+              151,
+              155,
+              "Task"
+            ],
+            "second": [
+              153,
+              155,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "INTERSPEECH_2013_31_abs",
+            "sentence_id": 3,
+            "text": "However , the sound quality of NAM and electrolaryngeal speech suffers from lack of naturalness .",
+            "first": [
+              85,
+              85,
+              "Material"
+            ],
+            "second": [
+              85,
+              88,
+              "Material"
+            ]
+          },
+          {
+            "doc_key": "C92-2068",
+            "sentence_id": 1,
+            "text": "We focus on one speed-up element in the design of unification algorithms : avoidance of copying of unmodified subgraphs .",
+            "first": [
+              27,
+              30,
+              "OtherScientificTerm"
+            ],
+            "second": [
+              29,
+              30,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "CVPR_1998_10_abs",
+            "sentence_id": 2,
+            "text": "In this paper , we show how the lack of temporal consistency associated with such estimates can undermine the validity of the dominant motion assumption , leading to oscillation between different scene interpretations and poor registration .",
+            "first": [
+              83,
+              86,
+              "OtherScientificTerm"
+            ],
+            "second": [
+              85,
+              86,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "CVPR_1998_10_abs",
+            "sentence_id": 2,
+            "text": "In this paper , we show how the lack of temporal consistency associated with such estimates can undermine the validity of the dominant motion assumption , leading to oscillation between different scene interpretations and poor registration .",
+            "first": [
+              94,
+              99,
+              "OtherScientificTerm"
+            ],
+            "second": [
+              97,
+              99,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "CVPR_2004_21_abs",
+            "sentence_id": 4,
+            "text": "We show how to propagate the local detection uncertainties of multiple shape candidates during shape alignment , fusion with the predicted shape prior , and fusion with subspace constraints .",
+            "first": [
+              86,
+              88,
+              "OtherScientificTerm"
+            ],
+            "second": [
+              86,
+              92,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "CVPR_2004_21_abs",
+            "sentence_id": 6,
+            "text": "Our framework is applied for the automatic tracking of endocardium in ultrasound sequences of the human heart .",
+            "first": [
+              144,
+              147,
+              "Task"
+            ],
+            "second": [
+              147,
+              147,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "C08-1118",
+            "sentence_id": 0,
+            "text": "This paper shows that it is very often possible to identify the source language of medium-length speeches in the EUROPARL corpus on the basis of frequency counts of word n-grams -LRB- 87.2 % -96.7 % accuracy depending on classification method -RRB- .",
+            "first": [
+              25,
+              29,
+              "Method"
+            ],
+            "second": [
+              28,
+              29,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "P01-1009",
+            "sentence_id": 2,
+            "text": "I show that the performance of a search engine can be improved dramatically by incorporating an approximation of the formal analysis that is compatible with the search engine 's operational semantics .",
+            "first": [
+              72,
+              76,
+              "Method"
+            ],
+            "second": [
+              75,
+              76,
+              "Method"
+            ]
+          }
+        ],
+        "priority_order_proposed": [
+          "Method",
+          "Task",
+          "Material",
+          "Metric",
+          "OtherScientificTerm",
+          "Generic"
+        ],
+        "priority_justification": "Proposition analytique seulement : préserver Method et Task avant les catégories génériques ; aucune règle n'est appliquée dans cette étape."
+      },
+      "dev": {
+        "pair_counts_by_nature": {
+          "strict_nesting": 7,
+          "partial_crossing": 0,
+          "same_span_different_types": 0
+        },
+        "type_pairs_by_nature": {
+          "strict_nesting": [
+            {
+              "first_role_type": "Method",
+              "second_role_type": "Method",
+              "count": 1
+            },
+            {
+              "first_role_type": "OtherScientificTerm",
+              "second_role_type": "Method",
+              "count": 2
+            },
+            {
+              "first_role_type": "OtherScientificTerm",
+              "second_role_type": "OtherScientificTerm",
+              "count": 1
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "Material",
+              "count": 1
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "OtherScientificTerm",
+              "count": 2
+            }
+          ]
+        },
+        "entities_affected": 14,
+        "entities_affected_share": 0.01726263871763255,
+        "candidate_rules": {
+          "longest": {
+            "entities_removed": 7,
+            "entities_removed_share": 0.008631319358816275,
+            "gold_relations_losing_an_endpoint": 8,
+            "ner_recall_ceiling": 0.9913686806411838
+          },
+          "shortest": {
+            "entities_removed": 7,
+            "entities_removed_share": 0.008631319358816275,
+            "gold_relations_losing_an_endpoint": 3,
+            "ner_recall_ceiling": 0.9913686806411838
+          },
+          "priority": {
+            "entities_removed": 7,
+            "entities_removed_share": 0.008631319358816275,
+            "gold_relations_losing_an_endpoint": 10,
+            "ner_recall_ceiling": 0.9913686806411838
+          },
+          "multi_layer": {
+            "entities_removed": 0,
+            "entities_removed_share": 0.0,
+            "gold_relations_losing_an_endpoint": 0,
+            "ner_recall_ceiling": 1.0,
+            "max_layers_required": 2
+          }
+        },
+        "examples": [
+          {
+            "doc_key": "C88-1066",
+            "sentence_id": 0,
+            "text": "This paper summarizes the formalism of Category Cooccurrence Restrictions -LRB- CCRs -RRB- and describes two parsing algorithms that interpret it .",
+            "first": [
+              4,
+              11,
+              "Task"
+            ],
+            "second": [
+              6,
+              11,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "NIPS_2014_10_abs",
+            "sentence_id": 0,
+            "text": "We analyze a reweighted version of the Kikuchi approximation for estimating the log partition function of a product distribution defined over a region graph .",
+            "first": [
+              3,
+              8,
+              "Method"
+            ],
+            "second": [
+              7,
+              8,
+              "Method"
+            ]
+          },
+          {
+            "doc_key": "H01-1041",
+            "sentence_id": 2,
+            "text": "The key features of the system include : -LRB- i -RRB- Robust efficient parsing of Korean -LRB- a verb final language with overt case markers , relatively free word order , and frequent omissions of arguments -RRB- .",
+            "first": [
+              66,
+              68,
+              "Task"
+            ],
+            "second": [
+              68,
+              68,
+              "Material"
+            ]
+          },
+          {
+            "doc_key": "P06-3008",
+            "sentence_id": 1,
+            "text": "Based on a corpus annotation project , this paper reports the discursive usage of 6 Chinese punctuation marks in news commentary texts : Colon , Dash , Ellipsis , Exclamation Mark , Question Mark , and Semicolon .",
+            "first": [
+              23,
+              29,
+              "Task"
+            ],
+            "second": [
+              27,
+              29,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "CVPR_2003_11_abs",
+            "sentence_id": 2,
+            "text": "To overcome the singularity problem of the least squares estimate -LRB- LSE -RRB- method , an approximate least squares estimate -LRB- ALSE -RRB- method is proposed to estimate the parameters of the ACGMRF model .",
+            "first": [
+              73,
+              77,
+              "OtherScientificTerm"
+            ],
+            "second": [
+              76,
+              77,
+              "Method"
+            ]
+          },
+          {
+            "doc_key": "CVPR_2003_11_abs",
+            "sentence_id": 3,
+            "text": "The rotation-invariant features can be obtained from the parameters of the ACGMRF model by the one-dimensional -LRB- 1-D -RRB- discrete Fourier transform -LRB- DFT -RRB- .",
+            "first": [
+              87,
+              91,
+              "OtherScientificTerm"
+            ],
+            "second": [
+              90,
+              91,
+              "Method"
+            ]
+          },
+          {
+            "doc_key": "IJCAI_2016_413_abs",
+            "sentence_id": 2,
+            "text": "In such a domain , standard combinatorial auctions perform poorly because they lead to violations of individual rationality -LRB- IR -RRB- , even in expectation , and to very low efficiency .",
+            "first": [
+              60,
+              66,
+              "OtherScientificTerm"
+            ],
+            "second": [
+              62,
+              66,
+              "OtherScientificTerm"
+            ]
+          }
+        ],
+        "priority_order_proposed": [
+          "Method",
+          "Task",
+          "Material",
+          "Metric",
+          "OtherScientificTerm",
+          "Generic"
+        ],
+        "priority_justification": "Proposition analytique seulement : préserver Method et Task avant les catégories génériques ; aucune règle n'est appliquée dans cette étape."
+      },
+      "test": {
+        "pair_counts_by_nature": {
+          "strict_nesting": 20,
+          "partial_crossing": 0,
+          "same_span_different_types": 0
+        },
+        "type_pairs_by_nature": {
+          "strict_nesting": [
+            {
+              "first_role_type": "Method",
+              "second_role_type": "Method",
+              "count": 2
+            },
+            {
+              "first_role_type": "Metric",
+              "second_role_type": "OtherScientificTerm",
+              "count": 1
+            },
+            {
+              "first_role_type": "Metric",
+              "second_role_type": "Task",
+              "count": 1
+            },
+            {
+              "first_role_type": "OtherScientificTerm",
+              "second_role_type": "Material",
+              "count": 1
+            },
+            {
+              "first_role_type": "OtherScientificTerm",
+              "second_role_type": "OtherScientificTerm",
+              "count": 1
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "Generic",
+              "count": 2
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "Material",
+              "count": 2
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "Method",
+              "count": 2
+            },
+            {
+              "first_role_type": "Task",
+              "second_role_type": "OtherScientificTerm",
+              "count": 8
+            }
+          ]
+        },
+        "entities_affected": 37,
+        "entities_affected_share": 0.02195845697329377,
+        "candidate_rules": {
+          "longest": {
+            "entities_removed": 20,
+            "entities_removed_share": 0.011869436201780416,
+            "gold_relations_losing_an_endpoint": 8,
+            "ner_recall_ceiling": 0.9881305637982196
+          },
+          "shortest": {
+            "entities_removed": 17,
+            "entities_removed_share": 0.010089020771513354,
+            "gold_relations_losing_an_endpoint": 12,
+            "ner_recall_ceiling": 0.9899109792284867
+          },
+          "priority": {
+            "entities_removed": 18,
+            "entities_removed_share": 0.010682492581602374,
+            "gold_relations_losing_an_endpoint": 11,
+            "ner_recall_ceiling": 0.9893175074183976
+          },
+          "multi_layer": {
+            "entities_removed": 0,
+            "entities_removed_share": 0.0,
+            "gold_relations_losing_an_endpoint": 0,
+            "ner_recall_ceiling": 1.0,
+            "max_layers_required": 2
+          }
+        },
+        "examples": [
+          {
+            "doc_key": "X96-1059",
+            "sentence_id": 0,
+            "text": "Recognition of proper nouns in Japanese text has been studied as a part of the more general problem of morphological analysis in Japanese text processing -LRB- -LSB- 1 -RSB- -LSB- 2 -RSB- -RRB- .",
+            "first": [
+              0,
+              3,
+              "Task"
+            ],
+            "second": [
+              2,
+              3,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "X96-1059",
+            "sentence_id": 3,
+            "text": "Our morphological analyzer has done all the necessary work for the recognition and classification of proper names , numerical and temporal expressions , i.e. Named Entity -LRB- NE -RRB- items in the Japanese text .",
+            "first": [
+              93,
+              103,
+              "Task"
+            ],
+            "second": [
+              97,
+              103,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "INTERSPEECH_2013_21_abs",
+            "sentence_id": 0,
+            "text": "This work proposes a new research direction to address the lack of structures in traditional n-gram models .",
+            "first": [
+              10,
+              12,
+              "OtherScientificTerm"
+            ],
+            "second": [
+              10,
+              16,
+              "Task"
+            ]
+          },
+          {
+            "doc_key": "INTERSPEECH_2013_21_abs",
+            "sentence_id": 0,
+            "text": "This work proposes a new research direction to address the lack of structures in traditional n-gram models .",
+            "first": [
+              10,
+              16,
+              "Task"
+            ],
+            "second": [
+              15,
+              16,
+              "Method"
+            ]
+          },
+          {
+            "doc_key": "C96-1062",
+            "sentence_id": 0,
+            "text": "A domain independent model is proposed for the automated interpretation of nominal compounds in English .",
+            "first": [
+              8,
+              12,
+              "Task"
+            ],
+            "second": [
+              11,
+              12,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "CVPR_1999_15_abs",
+            "sentence_id": 3,
+            "text": "Finally , we show how the estimation of the tensors from point correspondences is achieved through factorization , and discuss the estimation from line correspondences .",
+            "first": [
+              91,
+              94,
+              "Task"
+            ],
+            "second": [
+              94,
+              94,
+              "Generic"
+            ]
+          },
+          {
+            "doc_key": "P05-2013",
+            "sentence_id": 0,
+            "text": "This paper presents the results of automatically inducing a Combinatory Categorial Grammar -LRB- CCG -RRB- lexicon from a Turkish dependency treebank .",
+            "first": [
+              6,
+              15,
+              "Task"
+            ],
+            "second": [
+              9,
+              15,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "P05-1076",
+            "sentence_id": 0,
+            "text": "This paper describes a novel system for acquiring adjectival subcategorization frames -LRB- scfs -RRB- and associated frequency information from English corpus data .",
+            "first": [
+              7,
+              13,
+              "Task"
+            ],
+            "second": [
+              9,
+              13,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "P05-1076",
+            "sentence_id": 4,
+            "text": "A new tool for linguistic annotation of scfs in corpus data is also introduced which can considerably alleviate the process of obtaining training and test data for subcategorization acquisition .",
+            "first": [
+              99,
+              102,
+              "Task"
+            ],
+            "second": [
+              102,
+              102,
+              "OtherScientificTerm"
+            ]
+          },
+          {
+            "doc_key": "E89-1016",
+            "sentence_id": 0,
+            "text": "This paper presents a critical discussion of the various approaches that have been used in the evaluation of Natural Language systems .",
+            "first": [
+              16,
+              20,
+              "Task"
+            ],
+            "second": [
+              18,
+              20,
+              "Method"
+            ]
+          }
+        ],
+        "priority_order_proposed": [
+          "Method",
+          "Task",
+          "Material",
+          "Metric",
+          "OtherScientificTerm",
+          "Generic"
+        ],
+        "priority_justification": "Proposition analytique seulement : préserver Method et Task avant les catégories génériques ; aucune règle n'est appliquée dans cette étape."
+      }
+    },
+    "overlap_analysis_total": {
+      "pair_counts_by_nature": {
+        "strict_nesting": 88,
+        "partial_crossing": 0,
+        "same_span_different_types": 0
+      },
+      "type_pairs_by_nature": {
+        "strict_nesting": [
+          {
+            "first_role_type": "Material",
+            "second_role_type": "Material",
+            "count": 1
+          },
+          {
+            "first_role_type": "Method",
+            "second_role_type": "Method",
+            "count": 14
+          },
+          {
+            "first_role_type": "Method",
+            "second_role_type": "OtherScientificTerm",
+            "count": 3
+          },
+          {
+            "first_role_type": "Metric",
+            "second_role_type": "OtherScientificTerm",
+            "count": 1
+          },
+          {
+            "first_role_type": "Metric",
+            "second_role_type": "Task",
+            "count": 1
+          },
+          {
+            "first_role_type": "OtherScientificTerm",
+            "second_role_type": "Generic",
+            "count": 1
+          },
+          {
+            "first_role_type": "OtherScientificTerm",
+            "second_role_type": "Material",
+            "count": 3
+          },
+          {
+            "first_role_type": "OtherScientificTerm",
+            "second_role_type": "Method",
+            "count": 4
+          },
+          {
+            "first_role_type": "OtherScientificTerm",
+            "second_role_type": "OtherScientificTerm",
+            "count": 11
+          },
+          {
+            "first_role_type": "Task",
+            "second_role_type": "Generic",
+            "count": 4
+          },
+          {
+            "first_role_type": "Task",
+            "second_role_type": "Material",
+            "count": 10
+          },
+          {
+            "first_role_type": "Task",
+            "second_role_type": "Method",
+            "count": 5
+          },
+          {
+            "first_role_type": "Task",
+            "second_role_type": "OtherScientificTerm",
+            "count": 22
+          },
+          {
+            "first_role_type": "Task",
+            "second_role_type": "Task",
+            "count": 8
+          }
+        ]
+      },
+      "entities_affected": 165,
+      "entities_affected_share": 0.020385470719051148,
+      "candidate_rules": {
+        "longest": {
+          "entities_removed": 88,
+          "entities_removed_share": 0.010872251050160613,
+          "gold_relations_losing_an_endpoint": 31,
+          "ner_recall_ceiling": 0.9891277489498393
+        },
+        "shortest": {
+          "entities_removed": 77,
+          "entities_removed_share": 0.009513219668890537,
+          "gold_relations_losing_an_endpoint": 57,
+          "ner_recall_ceiling": 0.9904867803311095
+        },
+        "priority": {
+          "entities_removed": 85,
+          "entities_removed_share": 0.010501606127996046,
+          "gold_relations_losing_an_endpoint": 37,
+          "ner_recall_ceiling": 0.989498393872004
+        },
+        "multi_layer": {
+          "entities_removed": 0,
+          "entities_removed_share": 0.0,
+          "gold_relations_losing_an_endpoint": 0,
+          "ner_recall_ceiling": 1.0,
+          "max_layers_required": 2
+        }
+      },
+      "examples": [
+        {
+          "doc_key": "CVPR_2003_18_abs",
+          "sentence_id": 2,
+          "text": "Based on this assumption , firstly we derived the dimensionality reduction and density estimation algorithm for unsupervised learning of object intrinsic representation , the obtained non-rigid part of object state reduces even to 2 dimensions .",
+          "first": [
+            59,
+            64,
+            "Task"
+          ],
+          "second": [
+            62,
+            64,
+            "Method"
+          ]
+        },
+        {
+          "doc_key": "CVPR_2003_18_abs",
+          "sentence_id": 6,
+          "text": "Experiments show that the learned tracker performs much better than existing trackers on the tracking of complex non-rigid motions such as fish twisting with self-occlusion and large inter-frame lip motion .",
+          "first": [
+            151,
+            155,
+            "Task"
+          ],
+          "second": [
+            153,
+            155,
+            "OtherScientificTerm"
+          ]
+        },
+        {
+          "doc_key": "INTERSPEECH_2013_31_abs",
+          "sentence_id": 3,
+          "text": "However , the sound quality of NAM and electrolaryngeal speech suffers from lack of naturalness .",
+          "first": [
+            85,
+            85,
+            "Material"
+          ],
+          "second": [
+            85,
+            88,
+            "Material"
+          ]
+        },
+        {
+          "doc_key": "C92-2068",
+          "sentence_id": 1,
+          "text": "We focus on one speed-up element in the design of unification algorithms : avoidance of copying of unmodified subgraphs .",
+          "first": [
+            27,
+            30,
+            "OtherScientificTerm"
+          ],
+          "second": [
+            29,
+            30,
+            "OtherScientificTerm"
+          ]
+        },
+        {
+          "doc_key": "CVPR_1998_10_abs",
+          "sentence_id": 2,
+          "text": "In this paper , we show how the lack of temporal consistency associated with such estimates can undermine the validity of the dominant motion assumption , leading to oscillation between different scene interpretations and poor registration .",
+          "first": [
+            83,
+            86,
+            "OtherScientificTerm"
+          ],
+          "second": [
+            85,
+            86,
+            "OtherScientificTerm"
+          ]
+        },
+        {
+          "doc_key": "CVPR_1998_10_abs",
+          "sentence_id": 2,
+          "text": "In this paper , we show how the lack of temporal consistency associated with such estimates can undermine the validity of the dominant motion assumption , leading to oscillation between different scene interpretations and poor registration .",
+          "first": [
+            94,
+            99,
+            "OtherScientificTerm"
+          ],
+          "second": [
+            97,
+            99,
+            "OtherScientificTerm"
+          ]
+        },
+        {
+          "doc_key": "CVPR_2004_21_abs",
+          "sentence_id": 4,
+          "text": "We show how to propagate the local detection uncertainties of multiple shape candidates during shape alignment , fusion with the predicted shape prior , and fusion with subspace constraints .",
+          "first": [
+            86,
+            88,
+            "OtherScientificTerm"
+          ],
+          "second": [
+            86,
+            92,
+            "OtherScientificTerm"
+          ]
+        },
+        {
+          "doc_key": "CVPR_2004_21_abs",
+          "sentence_id": 6,
+          "text": "Our framework is applied for the automatic tracking of endocardium in ultrasound sequences of the human heart .",
+          "first": [
+            144,
+            147,
+            "Task"
+          ],
+          "second": [
+            147,
+            147,
+            "OtherScientificTerm"
+          ]
+        },
+        {
+          "doc_key": "C08-1118",
+          "sentence_id": 0,
+          "text": "This paper shows that it is very often possible to identify the source language of medium-length speeches in the EUROPARL corpus on the basis of frequency counts of word n-grams -LRB- 87.2 % -96.7 % accuracy depending on classification method -RRB- .",
+          "first": [
+            25,
+            29,
+            "Method"
+          ],
+          "second": [
+            28,
+            29,
+            "OtherScientificTerm"
+          ]
+        },
+        {
+          "doc_key": "P01-1009",
+          "sentence_id": 2,
+          "text": "I show that the performance of a search engine can be improved dramatically by incorporating an approximation of the formal analysis that is compatible with the search engine 's operational semantics .",
+          "first": [
+            72,
+            76,
+            "Method"
+          ],
+          "second": [
+            75,
+            76,
+            "Method"
+          ]
+        }
+      ],
+      "priority_order_proposed": [
+        "Method",
+        "Task",
+        "Material",
+        "Metric",
+        "OtherScientificTerm",
+        "Generic"
+      ],
+      "priority_justification": "Proposition analytique seulement : préserver Method et Task avant les catégories génériques ; aucune règle n'est appliquée dans cette étape."
+    }
   }
 }
