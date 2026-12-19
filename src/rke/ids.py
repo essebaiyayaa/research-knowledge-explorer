@@ -75,3 +75,24 @@ def build_relation_id(
     """Construit ``<example_id>#r<index>``."""
 
     return f"{build_example_id(corpus, split, doc_id, sentence_id)}#r{_require_index('index', index)}"
+
+
+def build_pair_id(
+    corpus: str,
+    split: str,
+    doc_id: str,
+    sentence_id: str,
+    head_index: int,
+    tail_index: int,
+) -> str:
+    """Construit un identifiant déterministe de paire ordonnée.
+
+    La paire garde les indices des deux entités dans la phrase afin que
+    ``(A, B)`` et ``(B, A)`` aient nécessairement des identifiants distincts.
+    """
+
+    head = _require_index("head_index", head_index)
+    tail = _require_index("tail_index", tail_index)
+    if head == tail:
+        raise ValueError("Une paire doit contenir deux entités distinctes.")
+    return f"{build_example_id(corpus, split, doc_id, sentence_id)}#p{head}-{tail}"

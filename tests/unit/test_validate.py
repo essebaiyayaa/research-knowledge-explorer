@@ -57,3 +57,7 @@ def test_relation_entities_must_exist_and_share_a_sentence() -> None:
     cross_sentence["tail_entity_id"] = "fixture/train/fixture-doc/1#e0"
     with pytest.raises(ValueError, match="même phrase"):
         validate_relation_entities(cross_sentence, entities)
+    negative = deepcopy(relation)
+    negative["label"] = "no_relation"
+    with pytest.raises(ValueError, match="interdit"):
+        validate_relation_entities(negative, entities)

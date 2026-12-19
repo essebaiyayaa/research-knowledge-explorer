@@ -191,6 +191,16 @@ def build_label_map(types: list[str]) -> dict[str, Any]:
     }
 
 
+def validate_declared_entity_types(observed_types: set[str], declared_types: list[str]) -> None:
+    """Refuse un inventaire déclaré différent de celui observé dans SciERC."""
+
+    if observed_types != set(declared_types):
+        raise ValueError(
+            "Les types SciERC observés ne correspondent pas à l'inventaire déclaré : "
+            f"observés={sorted(observed_types)}, déclarés={sorted(declared_types)}."
+        )
+
+
 def build_stats(examples: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     examples = list(examples)
     total_tokens = sum(len(example["tokens"]) for example in examples)
@@ -271,7 +281,12 @@ def prepare_scierc_ner(interim_root: Path, output_root: Path, project_root: Path
         stats_by_split[split] = build_stats(examples)
         verification[split] = checks
 
-    label_map = build_label_map(sorted(all_types))
+    labels_config = json.loads(
+        (project_root / "configs" / "datasets" / "scierc_labels.json").read_text(encoding="utf-8")
+    )
+    declared_types = labels_config["entity_types"]
+    validate_declared_entity_types(all_types, declared_types)
+    label_map = build_label_map(declared_types)
     (output_root / "label_map.json").write_text(json.dumps(label_map, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (output_root / "types.json").write_text(json.dumps(label_map["types"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (output_root / "stats.json").write_text(json.dumps(stats_by_split, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

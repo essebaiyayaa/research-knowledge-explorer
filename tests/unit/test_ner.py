@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from rke.data.ner import bio_to_spans, build_ner_examples, spans_to_bio
+from rke.data.ner import bio_to_spans, build_ner_examples, spans_to_bio, validate_declared_entity_types
 from rke.data.validate import validate_ner_example
 
 
@@ -50,6 +50,11 @@ def test_rejects_partial_crossing_with_explicit_message() -> None:
     entities[1]["token_end"] = 4
     with pytest.raises(ValueError, match="croisement partiel"):
         build_ner_examples([_sentence()], entities)
+
+
+def test_rejects_inventory_declared_different_from_observed() -> None:
+    with pytest.raises(ValueError, match="inventaire déclaré"):
+        validate_declared_entity_types({"Task", "Method"}, ["Task"])
 
 
 @pytest.mark.parametrize("mutation, message", [

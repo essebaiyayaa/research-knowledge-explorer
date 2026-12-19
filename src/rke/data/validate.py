@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
-from rke.ids import build_example_id
+from rke.ids import build_example_id, build_pair_id
 
 
 def validate_entity_against_sentence(
@@ -41,6 +41,9 @@ def validate_relation_entities(
 ) -> None:
     """Vérifie que les deux entités existent et appartiennent à la même phrase."""
 
+    if relation.get("label") == "no_relation":
+        raise ValueError("no_relation est interdit dans un relation_record.")
+
     by_id = {entity["entity_id"]: entity for entity in entities}
     try:
         head = by_id[relation["head_entity_id"]]
@@ -49,6 +52,65 @@ def validate_relation_entities(
         raise ValueError("Une entité de la relation est absente.") from error
     if (head["doc_id"], head["sentence_id"]) != (tail["doc_id"], tail["sentence_id"]):
         raise ValueError("Les entités d'une relation doivent appartenir à la même phrase.")
+
+
+def validate_pair_record(
+    pair: Mapping[str, Any],
+    entities: Sequence[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]],
+    sentence: Mapping[str, Any],
+    relation_labels: set[str],
+    symmetric_labels: set[str],
+) -> None:
+    """Vérifie les invariants d'une paire de candidats orientée."""
+
+    by_id = entities if isinstance(entities, Mapping) else {entity["entity_id"]: entity for entity in entities}
+    try:
+        head = by_id[pair["head"]["entity_id"]]
+        tail = by_id[pair["tail"]["entity_id"]]
+    except KeyError as error:
+        raise ValueError("La tête ou la queue de la paire est absente.") from error
+    if head["entity_id"] == tail["entity_id"]:
+        raise ValueError("Une paire doit contenir deux entités distinctes.")
+    if (head["doc_id"], head["sentence_id"]) != (sentence["doc_id"], sentence["sentence_id"]):
+        raise ValueError("La tête n'appartient pas à la phrase de la paire.")
+    if (tail["doc_id"], tail["sentence_id"]) != (sentence["doc_id"], sentence["sentence_id"]):
+        raise ValueError("La queue n'appartient pas à la phrase de la paire.")
+    expected_example_id = build_example_id(
+        sentence["corpus"], sentence["split"], sentence["doc_id"], sentence["sentence_id"]
+    )
+    if pair["example_id"] != expected_example_id:
+        raise ValueError("example_id de la paire incohérent.")
+    head_index = int(head["entity_id"].rsplit("#e", 1)[1])
+    tail_index = int(tail["entity_id"].rsplit("#e", 1)[1])
+    expected_pair_id = build_pair_id(
+        sentence["corpus"], sentence["split"], sentence["doc_id"], sentence["sentence_id"], head_index, tail_index
+    )
+    if pair["pair_id"] != expected_pair_id:
+        raise ValueError("pair_id incohérent.")
+    for key in ("entity_id", "text", "type", "token_start", "token_end"):
+        if pair["head"][key] != head[key] or pair["tail"][key] != tail[key]:
+            raise ValueError("Les détails de la paire ne correspondent pas aux entités canoniques.")
+    if pair["tokens"] != sentence["tokens"] or pair["text"] != sentence["text"]:
+        raise ValueError("Les tokens ou le texte de la paire ne correspondent pas à la phrase.")
+    overlap = max(head["token_start"], tail["token_start"]) < min(head["token_end"], tail["token_end"])
+    if pair["spans_overlap"] != overlap:
+        raise ValueError("spans_overlap incohérent.")
+    if pair["e1_before_e2"] != (head["token_start"] < tail["token_start"]):
+        raise ValueError("e1_before_e2 incohérent.")
+    left, right = sorted((head, tail), key=lambda entity: entity["token_start"])
+    expected_distance = max(0, right["token_start"] - left["token_end"])
+    expected_between = [] if overlap else sentence["tokens"][left["token_end"] : right["token_start"]]
+    if pair["distance"] != expected_distance or pair["tokens_between"] != expected_between:
+        raise ValueError("distance ou tokens_between incohérent.")
+    allowed = relation_labels | {"no_relation"}
+    if pair["label"] not in allowed:
+        raise ValueError("Le label de la paire est absent de l'inventaire.")
+    if pair["is_symmetric_label"] != (pair["label"] in symmetric_labels):
+        raise ValueError("is_symmetric_label incohérent.")
+    if pair["label"] == "no_relation" and pair["gold_relation_id"] is not None:
+        raise ValueError("Une paire no_relation ne possède pas de relation gold.")
+    if pair["label"] != "no_relation" and not pair["gold_relation_id"]:
+        raise ValueError("Une paire positive doit référencer une relation gold.")
 
 
 def validate_entity_identity(entity: Mapping[str, Any]) -> None:

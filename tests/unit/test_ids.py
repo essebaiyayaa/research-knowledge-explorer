@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from rke.ids import build_entity_id, build_example_id, build_relation_id, safe_source_id
+from rke.ids import build_entity_id, build_example_id, build_pair_id, build_relation_id, safe_source_id
 
 
 def test_builds_stable_ids() -> None:
@@ -10,6 +10,10 @@ def test_builds_stable_ids() -> None:
     assert example_id == "scierc/train/doc-1/0"
     assert build_entity_id("scierc", "train", "doc-1", "0", 2) == f"{example_id}#e2"
     assert build_relation_id("scierc", "train", "doc-1", "0", 3) == f"{example_id}#r3"
+    assert build_pair_id("scierc", "train", "doc-1", "0", 2, 3) == f"{example_id}#p2-3"
+    assert build_pair_id("scierc", "train", "doc-1", "0", 2, 3) != build_pair_id(
+        "scierc", "train", "doc-1", "0", 3, 2
+    )
 
 
 def test_same_document_id_in_two_corpora_does_not_collide() -> None:

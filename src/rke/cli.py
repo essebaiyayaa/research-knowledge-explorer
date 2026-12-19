@@ -101,11 +101,40 @@ def _prepare_scierc_ner() -> int:
     return 0
 
 
+def _prepare_scierc_relations() -> int:
+    from rke.data.relations import prepare_scierc_relations
+
+    config = _read_config(PROJECT_ROOT / "configs" / "models" / "baselines.json")
+    result = prepare_scierc_relations(
+        PROJECT_ROOT / "data" / "interim" / "scierc",
+        PROJECT_ROOT / "data" / "processed" / "scierc" / "v1" / "ner",
+        PROJECT_ROOT / "data" / "processed" / "scierc" / "v1" / "relations",
+        PROJECT_ROOT,
+        int(config["seed"]),
+    )
+    print(json.dumps(result["manifest"]["verification"], ensure_ascii=False))
+    return 0
+
+
+def _prepare_scierc_graph() -> int:
+    from rke.data.graph import prepare_scierc_graph
+
+    config = _read_config(PROJECT_ROOT / "configs" / "models" / "baselines.json")
+    result = prepare_scierc_graph(
+        PROJECT_ROOT / "data" / "interim" / "scierc",
+        PROJECT_ROOT / "data" / "processed" / "scierc" / "v1" / "graph",
+        PROJECT_ROOT,
+        int(config["seed"]),
+    )
+    print(json.dumps(result["verification"], ensure_ascii=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m rke.cli")
     subparsers = parser.add_subparsers(dest="command", required=True)
     prepare_scierc = subparsers.add_parser("prepare-scierc")
-    prepare_scierc.add_argument("--stage", choices=("canonical", "ner"), required=True)
+    prepare_scierc.add_argument("--stage", choices=("canonical", "ner", "relations", "graph"), required=True)
     for command in ("prepare-scier", "train-crf", "train-re", "ingest-pdf"):
         subparsers.add_parser(command)
     audit = subparsers.add_parser("audit-data")
@@ -126,7 +155,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "prepare-scierc":
         if args.stage == "canonical":
             return _prepare_scierc_canonical()
-        return _prepare_scierc_ner()
+        if args.stage == "ner":
+            return _prepare_scierc_ner()
+        if args.stage == "relations":
+            return _prepare_scierc_relations()
+        return _prepare_scierc_graph()
     if args.command == "evaluate":
         raise SystemExit("L'évaluation réelle sera implémentée à l'étape 5.")
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
