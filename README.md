@@ -56,6 +56,19 @@ python -m rke.cli evaluate
 python -m rke.cli ingest-pdf
 ```
 
+## Évaluation commune
+
+La commande commune évalue des fichiers de prédiction sans entraîner de modèle :
+
+```bash
+python -m rke.cli evaluate ner --gold data/processed/scierc/v1/ner/dev.jsonl --pred predictions_ner.jsonl --out artifacts/eval_ner_dev
+python -m rke.cli evaluate ner --gold data/processed/scierc/v1/ner/dev.jsonl --pred predictions_ner.jsonl --truth full --full-entities data/interim/scierc/dev/entities.jsonl --out artifacts/eval_ner_full_dev
+python -m rke.cli evaluate re --mode gold --gold data/processed/scierc/v1/relations/dev.jsonl --pred predictions_re.jsonl --out artifacts/eval_re_dev
+python -m rke.cli evaluate re --mode pipeline --gold data/processed/scierc/v1/relations/dev.jsonl --pred-entities predicted_entities.jsonl --pred-relations predicted_relations.jsonl --out artifacts/eval_pipeline_dev
+```
+
+`scripts/evaluate.py` est une enveloppe mince de cette même commande. Les formats attendus, schemas et fixtures de vérification sont documentés dans `docs/prediction_format.md`.
+
 Les sous-commandes sont des squelettes pendant la phase 1, à l'exception de la démonstration :
 
 ```bash
