@@ -30,3 +30,13 @@ def test_scierc_graph_export_validates_and_filters_generic() -> None:
     assert all(record["original_type"] != "Generic" for record in records["entity"])
     assert all("-" not in record["graph_label"] for record in records["relation"])
     assert all(record["head_entity_id"] in entity_ids and record["tail_entity_id"] in entity_ids for record in records["relation"])
+    keys = {(record["head_entity_id"], record["tail_entity_id"], record["original_label"]) for record in records["relation"]}
+    assert len(keys) == len(records["relation"])
+    full_length_to_shortstr2 = [
+        record
+        for record in records["relation"]
+        if record["head_entity_id"] == "scierc/train/IJCAI_2013_5_abs/7#e3"
+        and record["tail_entity_id"] == "scierc/train/IJCAI_2013_5_abs/7#e0"
+        and record["original_label"] == "USED-FOR"
+    ]
+    assert len(full_length_to_shortstr2) == 1

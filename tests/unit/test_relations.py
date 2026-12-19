@@ -78,6 +78,13 @@ def test_exhaustive_oriented_pairs_preserve_gold_and_overlap() -> None:
     assert symmetric_forward["tokens_between"] == []
     assert oriented["distance"] == 1
     assert oriented["tokens_between"] == ["between"]
+    for relation in relations:
+        assert any(
+            row["label"] == relation["label"]
+            and row["head"]["entity_id"] == relation["head_entity_id"]
+            and row["tail"]["entity_id"] == relation["tail_entity_id"]
+            for row in records
+        )
     validate_pair_record(oriented, entities, sentence, RELATION_LABELS, SYMMETRIC_LABELS)
 
 
@@ -88,3 +95,5 @@ def test_pair_validation_rejects_invalid_label() -> None:
     record["label"] = "UNKNOWN"
     with pytest.raises(ValueError, match="inventaire"):
         validate_pair_record(record, entities, sentence, RELATION_LABELS, SYMMETRIC_LABELS)
+
+

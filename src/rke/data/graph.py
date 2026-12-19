@@ -69,6 +69,26 @@ def _validate_export_record(validator: Draft202012Validator, record: Mapping[str
         raise ValueError(f"graph {name} invalide : {errors[0].message}")
 
 
+def deduplicate_graph_relations(
+    relations: Iterable[Mapping[str, Any]], symmetric_labels: set[str]
+) -> list[Mapping[str, Any]]:
+    """Déduplique les annotations gold avant export, sans toucher à l'interim.
+
+    Les labels symétriques utilisent une clé non orientée : une annotation dans
+    les deux sens reste une seule arête de graphe. Pour les autres labels, la
+    direction fait partie de la clé.
+    """
+
+    unique: dict[tuple[Any, ...], Mapping[str, Any]] = {}
+    for relation in sorted(relations, key=lambda item: item["relation_id"]):
+        if relation["label"] in symmetric_labels:
+            key = (relation["label"], *sorted((relation["head_entity_id"], relation["tail_entity_id"])))
+        else:
+            key = (relation["label"], relation["head_entity_id"], relation["tail_entity_id"])
+        unique.setdefault(key, relation)
+    return list(unique.values())
+
+
 def prepare_scierc_graph(interim_root: Path, output_root: Path, project_root: Path, seed: int) -> dict[str, Any]:
     """Exporte le gold SciERC filtré de `Generic`, sans modifier les corpus."""
 
@@ -88,6 +108,11 @@ def prepare_scierc_graph(interim_root: Path, output_root: Path, project_root: Pa
         if (len(sentences), len(entities), len(relations)) != (expected["sentences"], expected["entities"], expected["relations"]):
             raise ValueError(f"{split}: comptes canoniques inattendus pour l'export graphe.")
         sentence_by_key = {(sentence["doc_id"], sentence["sentence_id"]): sentence for sentence in sentences}
+        for relation in relations:
+            validate_relation_entities(relation, entities)
+            if relation["label"] == "no_relation":
+                raise ValueError("no_relation ne peut pas être exporté vers le graphe.")
+        unique_relations = deduplicate_graph_relations(relations, symmetric_labels)
         documents: dict[str, dict[str, Any]] = {}
         for sentence in sentences:
             documents.setdefault(
@@ -151,10 +176,7 @@ def prepare_scierc_graph(interim_root: Path, output_root: Path, project_root: Pa
         retained_entity_ids = {entity["entity_id"] for entity in retained_entities}
         graph_relations: list[dict[str, Any]] = []
         removed_relations = 0
-        for relation in relations:
-            validate_relation_entities(relation, entities)
-            if relation["label"] == "no_relation":
-                raise ValueError("no_relation ne peut pas être exporté vers le graphe.")
+        for relation in unique_relations:
             if relation["head_entity_id"] not in retained_entity_ids or relation["tail_entity_id"] not in retained_entity_ids:
                 removed_relations += 1
                 continue
@@ -201,6 +223,7 @@ def prepare_scierc_graph(interim_root: Path, output_root: Path, project_root: Pa
             "entities_kept": len(graph_entities),
             "generic_entities_removed": len(generic_ids),
             "relations_input": len(relations),
+            "relations_unique": len(unique_relations),
             "relations_kept": len(graph_relations),
             "relations_removed_with_generic": removed_relations,
         }
