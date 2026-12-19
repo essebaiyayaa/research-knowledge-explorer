@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ner_example",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "example_id", "corpus", "split", "doc_id", "source_doc_id", "sentence_id", "tokens", "bio_tags", "entities", "dropped_entities"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "example_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+$"},
+    "corpus": {"const": "scierc"},
+    "split": {"type": "string", "enum": ["train", "dev", "test"]},
+    "doc_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
+    "source_doc_id": {"type": "string", "minLength": 1},
+    "sentence_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
+    "tokens": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "bio_tags": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^(O|[BI]-[^-].*)$"}},
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["entity_id", "token_start", "token_end", "type"],
+        "properties": {
+          "entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
+          "token_start": {"type": "integer", "minimum": 0},
+          "token_end": {"type": "integer", "minimum": 1},
+          "type": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "dropped_entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["entity_id", "token_start", "token_end", "type", "containing_entity_id", "reason"],
+        "properties": {
+          "entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
+          "token_start": {"type": "integer", "minimum": 0},
+          "token_end": {"type": "integer", "minimum": 1},
+          "type": {"type": "string", "minLength": 1},
+          "containing_entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
+          "reason": {"const": "overlap_longest_span"}
+        }
+      }
+    }
+  }
+}
