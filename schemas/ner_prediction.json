@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ner_prediction",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["example_id", "model_name", "model_version"],
+  "properties": {
+    "example_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+$"},
+    "bio_tags": {"type": "array", "items": {"type": "string", "pattern": "^(O|[BI]-[^-].*)$"}},
+    "entities": {"type": "array", "items": {"$ref": "#/$defs/entity"}},
+    "model_name": {"type": "string", "minLength": 1},
+    "model_version": {"type": "string", "minLength": 1},
+    "seed": {"type": ["integer", "null"]}
+  },
+  "anyOf": [{"required": ["bio_tags"]}, {"required": ["entities"]}],
+  "$defs": {
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token_start", "token_end", "type", "score"],
+      "properties": {
+        "token_start": {"type": "integer", "minimum": 0},
+        "token_end": {"type": "integer", "minimum": 1},
+        "type": {"type": "string", "minLength": 1},
+        "score": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    }
+  }
+}

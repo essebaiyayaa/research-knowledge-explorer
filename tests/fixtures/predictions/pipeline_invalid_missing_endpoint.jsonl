@@ -1,0 +1,1 @@
+{"schema_version":"1.0","relation_id":"synthetic/dev/paper-1/0#r1","head_entity_id":"synthetic/dev/paper-1/0#e0","tail_entity_id":"synthetic/dev/paper-1/0#e99","label":"USED-FOR","score":0.82,"evidence_sentence":"small model task","page":null,"model_name":"fixture-re","model_version":"1","is_gold":false}

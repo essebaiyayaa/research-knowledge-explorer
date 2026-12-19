@@ -130,6 +130,83 @@ def _prepare_scierc_graph() -> int:
     return 0
 
 
+def _evaluate(args: argparse.Namespace) -> int:
+    from rke.evaluation.io import read_jsonl
+    from rke.evaluation.ner import evaluate_ner_records
+    from rke.evaluation.relations import evaluate_re_gold_pairs, evaluate_re_pipeline
+    from rke.evaluation.reporting import write_report
+
+    if args.demo:
+        return _write_demo_outputs(args.config, args.output_dir)
+    if args.task is None or args.gold is None or args.out is None:
+        raise SystemExit("Utiliser evaluate ner|re avec --gold et --out, ou --demo.")
+    gold_path = _project_path(args.gold)
+    gold_rows = read_jsonl(gold_path)
+    if not gold_rows:
+        raise SystemExit("Le fichier gold est vide : corpus et split ne peuvent pas être déduits.")
+    first_id = gold_rows[0].get("example_id") or gold_rows[0].get("pair_id")
+    parts = str(first_id).split("/", 3)
+    corpus, split = parts[0], parts[1]
+    inputs = [gold_path]
+    command = f"python -m rke.cli evaluate {args.task} --gold {args.gold} --out {args.out}"
+    models: set[str] = set()
+    if args.task == "ner":
+        if args.pred is None:
+            raise SystemExit("NER requiert --pred.")
+        prediction_path = _project_path(args.pred)
+        command += f" --pred {args.pred} --truth {args.truth}"
+        predictions = read_jsonl(prediction_path)
+        models = {f"{row.get('model_name')}@{row.get('model_version')}" for row in predictions if row.get("model_name") and row.get("model_version")}
+        inputs.append(prediction_path)
+        if args.truth == "full":
+            flat_entity_count = sum(len(row["entities"]) for row in gold_rows)
+            full_path = _project_path(args.full_entities or Path("data") / "interim" / corpus / split / "entities.jsonl")
+            full_entities = read_jsonl(full_path)
+            inputs.append(full_path)
+            entities_by_sentence: dict[tuple[str, str], list[dict[str, object]]] = {}
+            for entity in full_entities:
+                entities_by_sentence.setdefault((entity["doc_id"], entity["sentence_id"]), []).append(entity)
+            gold_rows = [
+                {**row, "entities": entities_by_sentence.get((row["doc_id"], row["sentence_id"]), [])}
+                for row in gold_rows
+            ]
+        metrics, errors, extra = evaluate_ner_records(gold_rows, predictions, args.min_score)
+        if args.truth == "full":
+            full_count = sum(len(row["entities"]) for row in gold_rows)
+            metrics["full_truth_recall_ceiling"] = flat_entity_count / full_count if full_count else 0.0
+    elif args.mode == "gold":
+        if args.pred is None:
+            raise SystemExit("RE sur entités gold requiert --pred.")
+        prediction_path = _project_path(args.pred)
+        command += f" --mode gold --pred {args.pred}"
+        predictions = read_jsonl(prediction_path)
+        models = {f"{row.get('model_name')}@{row.get('model_version')}" for row in predictions if row.get("model_name") and row.get("model_version")}
+        metrics, errors, extra = evaluate_re_gold_pairs(gold_rows, predictions, args.min_score)
+        inputs.append(prediction_path)
+    else:
+        if args.pred_entities is None or args.pred_relations is None:
+            raise SystemExit("RE pipeline requiert --pred-entities et --pred-relations.")
+        entities_path, relations_path = _project_path(args.pred_entities), _project_path(args.pred_relations)
+        command += f" --mode pipeline --pred-entities {args.pred_entities} --pred-relations {args.pred_relations}"
+        predicted_entities, predicted_relations = read_jsonl(entities_path), read_jsonl(relations_path)
+        models = {f"{row.get('model_name')}@{row.get('model_version')}" for row in [*predicted_entities, *predicted_relations] if row.get("model_name") and row.get("model_version")}
+        metrics, errors, extra = evaluate_re_pipeline(gold_rows, predicted_entities, predicted_relations, args.min_score)
+        inputs.extend((entities_path, relations_path))
+        if args.gold_predictions is not None:
+            comparison, _, _ = evaluate_re_gold_pairs(gold_rows, read_jsonl(_project_path(args.gold_predictions)), args.min_score)
+            metrics["comparison_to_gold_entities"] = {
+                "strict_f1_gap": comparison["strict"]["f1"] - metrics["strict"]["f1"],
+                "bounds_only_f1_gap": comparison["bounds_only"]["f1"] - metrics["bounds_only"]["f1"],
+            }
+            inputs.append(_project_path(args.gold_predictions))
+    write_report(
+        _project_path(args.out), metrics, errors,
+        {"project_root": PROJECT_ROOT, "corpus": corpus, "split": split, "truth": args.truth, "min_score": args.min_score, "command": command, "models": sorted(models), **extra}, inputs,
+    )
+    print(_project_path(args.out).relative_to(PROJECT_ROOT))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m rke.cli")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -140,16 +217,27 @@ def build_parser() -> argparse.ArgumentParser:
     audit = subparsers.add_parser("audit-data")
     audit.add_argument("--corpus", choices=("scier", "scierc"), required=True)
     evaluate = subparsers.add_parser("evaluate")
+    evaluate.add_argument("task", choices=("ner", "re"), nargs="?")
     evaluate.add_argument("--demo", action="store_true")
     evaluate.add_argument("--config", type=Path, default=Path("configs/demo.json"))
     evaluate.add_argument("--output-dir", type=Path)
+    evaluate.add_argument("--gold", type=Path)
+    evaluate.add_argument("--pred", type=Path)
+    evaluate.add_argument("--pred-entities", type=Path)
+    evaluate.add_argument("--pred-relations", type=Path)
+    evaluate.add_argument("--gold-predictions", type=Path)
+    evaluate.add_argument("--out", type=Path)
+    evaluate.add_argument("--truth", choices=("flat", "full"), default="flat")
+    evaluate.add_argument("--full-entities", type=Path)
+    evaluate.add_argument("--mode", choices=("gold", "pipeline"), default="gold")
+    evaluate.add_argument("--min-score", type=float)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.command == "evaluate" and args.demo:
-        return _write_demo_outputs(args.config, args.output_dir)
+    if args.command == "evaluate":
+        return _evaluate(args)
     if args.command == "audit-data":
         return _audit_data(args.corpus)
     if args.command == "prepare-scierc":
@@ -160,8 +248,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.stage == "relations":
             return _prepare_scierc_relations()
         return _prepare_scierc_graph()
-    if args.command == "evaluate":
-        raise SystemExit("L'évaluation réelle sera implémentée à l'étape 5.")
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
 
 

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "re_pair_prediction",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pair_id", "label", "score", "model_name", "model_version"],
+  "properties": {
+    "pair_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#p[0-9]+-[0-9]+$"},
+    "label": {"type": "string", "minLength": 1},
+    "score": {"type": "number", "minimum": 0, "maximum": 1},
+    "model_name": {"type": "string", "minLength": 1},
+    "model_version": {"type": "string", "minLength": 1},
+    "seed": {"type": ["integer", "null"]}
+  }
+}

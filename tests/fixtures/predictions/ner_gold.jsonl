@@ -1,0 +1,1 @@
+{"example_id":"synthetic/dev/paper-1/0","tokens":["small","model","."],"bio_tags":["B-Method","I-Method","O"],"entities":[{"token_start":0,"token_end":2,"type":"Method"}]}
