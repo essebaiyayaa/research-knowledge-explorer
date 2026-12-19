@@ -1,0 +1,41 @@
+{
+  "corpus": "SciER",
+  "source_url": "https://github.com/edzq/SciER/archive/db347813de379eb200e0813bbfee350d67e7c701.zip",
+  "repository_url": "https://github.com/edzq/SciER",
+  "commit_sha": "db347813de379eb200e0813bbfee350d67e7c701",
+  "downloaded_at": "2026-12-19T21:01:25+01:00",
+  "license": "GPL-3.0, lue dans SciER-db347813de379eb200e0813bbfee350d67e7c701/LICENSE",
+  "ood_split": {
+    "source_filename": "SciER/PLM/test_ood.jsonl",
+    "canonical_split": "test_ood"
+  },
+  "archives": [
+    {
+      "path": "SciER-db347813de379eb200e0813bbfee350d67e7c701.zip",
+      "size_bytes": 3317846,
+      "sha256": "82238b422fe0f2fa6ced1113f6b407a5a7cdfa0f6730192a0c8b6ebc1126d975"
+    }
+  ],
+  "data_files": [
+    {
+      "path": "SciER-db347813de379eb200e0813bbfee350d67e7c701/SciER/PLM/train.jsonl",
+      "size_bytes": 4207538,
+      "sha256": "10b88a2229f0a4ea47648fe22e17247cceb75722f52f1170796f2c0dbd2d80d2"
+    },
+    {
+      "path": "SciER-db347813de379eb200e0813bbfee350d67e7c701/SciER/PLM/dev.jsonl",
+      "size_bytes": 524918,
+      "sha256": "37b805e6441c14300f9eeeef34569de09fdf57ee41ac78cde6cd3373efcf6848"
+    },
+    {
+      "path": "SciER-db347813de379eb200e0813bbfee350d67e7c701/SciER/PLM/test.jsonl",
+      "size_bytes": 711991,
+      "sha256": "45214a5d2df8aa5fe38f3a4af75499f5db628519fc1e48347309e2a048f8e022"
+    },
+    {
+      "path": "SciER-db347813de379eb200e0813bbfee350d67e7c701/SciER/PLM/test_ood.jsonl",
+      "size_bytes": 345658,
+      "sha256": "e5a2ee68a932b9c1177fa9222c8e99817ef474f5071be0d64726c2529f80629b"
+    }
+  ]
+}

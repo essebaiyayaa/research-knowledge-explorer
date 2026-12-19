@@ -1,0 +1,267 @@
+{
+  "corpus": "scier",
+  "format": "PLM JSONL",
+  "index_convention_observed": "global_inclusive",
+  "splits": {
+    "train": {
+      "documents": 80,
+      "sentences": 5575,
+      "tokens": 211967,
+      "entities_by_type": {
+        "Dataset": 3220,
+        "Method": 11424,
+        "Task": 3397
+      },
+      "relations_by_type": {
+        "Benchmark-For": 551,
+        "Compare-With": 875,
+        "Evaluated-With": 863,
+        "Part-Of": 1865,
+        "SubClass-Of": 697,
+        "SubTask-Of": 210,
+        "Synonym-Of": 880,
+        "Trained-With": 404,
+        "Used-For": 2398
+      },
+      "relations_missing_entity_in_same_sentence": 0,
+      "spans_out_of_bounds": 0,
+      "overlap_pairs": 0,
+      "duplicate_entities": 0,
+      "relations_inter_sentence": 0,
+      "malformed_documents": 0,
+      "index_hypotheses": {
+        "entities": {
+          "local_inclusive": {
+            "valid": 300,
+            "total": 18041
+          },
+          "local_exclusive": {
+            "valid": 221,
+            "total": 18041
+          },
+          "global_inclusive": {
+            "valid": 18041,
+            "total": 18041
+          },
+          "global_exclusive": {
+            "valid": 10430,
+            "total": 18041
+          }
+        },
+        "relations": {
+          "local_inclusive": {
+            "valid": 162,
+            "total": 8743
+          },
+          "local_exclusive": {
+            "valid": 83,
+            "total": 8743
+          },
+          "global_inclusive": {
+            "valid": 8743,
+            "total": 8743
+          },
+          "global_exclusive": {
+            "valid": 3098,
+            "total": 8743
+          }
+        }
+      }
+    },
+    "dev": {
+      "documents": 10,
+      "sentences": 713,
+      "tokens": 26106,
+      "entities_by_type": {
+        "Dataset": 269,
+        "Method": 1549,
+        "Task": 416
+      },
+      "relations_by_type": {
+        "Benchmark-For": 64,
+        "Compare-With": 175,
+        "Evaluated-With": 78,
+        "Part-Of": 214,
+        "SubClass-Of": 114,
+        "SubTask-Of": 31,
+        "Synonym-Of": 76,
+        "Trained-With": 37,
+        "Used-For": 343
+      },
+      "relations_missing_entity_in_same_sentence": 0,
+      "spans_out_of_bounds": 0,
+      "overlap_pairs": 0,
+      "duplicate_entities": 0,
+      "relations_inter_sentence": 0,
+      "malformed_documents": 0,
+      "index_hypotheses": {
+        "entities": {
+          "local_inclusive": {
+            "valid": 42,
+            "total": 2234
+          },
+          "local_exclusive": {
+            "valid": 28,
+            "total": 2234
+          },
+          "global_inclusive": {
+            "valid": 2234,
+            "total": 2234
+          },
+          "global_exclusive": {
+            "valid": 1278,
+            "total": 2234
+          }
+        },
+        "relations": {
+          "local_inclusive": {
+            "valid": 24,
+            "total": 1132
+          },
+          "local_exclusive": {
+            "valid": 12,
+            "total": 1132
+          },
+          "global_inclusive": {
+            "valid": 1132,
+            "total": 1132
+          },
+          "global_exclusive": {
+            "valid": 382,
+            "total": 1132
+          }
+        }
+      }
+    },
+    "test": {
+      "documents": 10,
+      "sentences": 854,
+      "tokens": 35572,
+      "entities_by_type": {
+        "Dataset": 370,
+        "Method": 1890,
+        "Task": 688
+      },
+      "relations_by_type": {
+        "Benchmark-For": 85,
+        "Compare-With": 114,
+        "Evaluated-With": 131,
+        "Part-Of": 304,
+        "SubClass-Of": 176,
+        "SubTask-Of": 65,
+        "Synonym-Of": 170,
+        "Trained-With": 35,
+        "Used-For": 546
+      },
+      "relations_missing_entity_in_same_sentence": 0,
+      "spans_out_of_bounds": 0,
+      "overlap_pairs": 0,
+      "duplicate_entities": 0,
+      "relations_inter_sentence": 0,
+      "malformed_documents": 0,
+      "index_hypotheses": {
+        "entities": {
+          "local_inclusive": {
+            "valid": 54,
+            "total": 2948
+          },
+          "local_exclusive": {
+            "valid": 36,
+            "total": 2948
+          },
+          "global_inclusive": {
+            "valid": 2948,
+            "total": 2948
+          },
+          "global_exclusive": {
+            "valid": 1809,
+            "total": 2948
+          }
+        },
+        "relations": {
+          "local_inclusive": {
+            "valid": 50,
+            "total": 1626
+          },
+          "local_exclusive": {
+            "valid": 25,
+            "total": 1626
+          },
+          "global_inclusive": {
+            "valid": 1626,
+            "total": 1626
+          },
+          "global_exclusive": {
+            "valid": 662,
+            "total": 1626
+          }
+        }
+      }
+    },
+    "test_ood": {
+      "documents": 6,
+      "sentences": 580,
+      "tokens": 16680,
+      "entities_by_type": {
+        "Dataset": 83,
+        "Method": 1018,
+        "Task": 194
+      },
+      "relations_by_type": {
+        "Benchmark-For": 28,
+        "Compare-With": 54,
+        "Evaluated-With": 49,
+        "Part-Of": 111,
+        "SubClass-Of": 73,
+        "SubTask-Of": 9,
+        "Synonym-Of": 89,
+        "Trained-With": 2,
+        "Used-For": 167
+      },
+      "relations_missing_entity_in_same_sentence": 0,
+      "spans_out_of_bounds": 0,
+      "overlap_pairs": 0,
+      "duplicate_entities": 0,
+      "relations_inter_sentence": 0,
+      "malformed_documents": 0,
+      "index_hypotheses": {
+        "entities": {
+          "local_inclusive": {
+            "valid": 35,
+            "total": 1295
+          },
+          "local_exclusive": {
+            "valid": 25,
+            "total": 1295
+          },
+          "global_inclusive": {
+            "valid": 1295,
+            "total": 1295
+          },
+          "global_exclusive": {
+            "valid": 571,
+            "total": 1295
+          }
+        },
+        "relations": {
+          "local_inclusive": {
+            "valid": 24,
+            "total": 582
+          },
+          "local_exclusive": {
+            "valid": 15,
+            "total": 582
+          },
+          "global_inclusive": {
+            "valid": 582,
+            "total": 582
+          },
+          "global_exclusive": {
+            "valid": 119,
+            "total": 582
+          }
+        }
+      }
+    }
+  }
+}

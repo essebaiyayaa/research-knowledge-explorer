@@ -1,0 +1,208 @@
+{
+  "corpus": "scierc",
+  "format": "DyGIE JSONL avec extension .json",
+  "index_convention_observed": "global_inclusive",
+  "splits": {
+    "train": {
+      "documents": 350,
+      "sentences": 1861,
+      "tokens": 45412,
+      "entities_by_type": {
+        "Generic": 950,
+        "Material": 542,
+        "Method": 1445,
+        "Metric": 231,
+        "OtherScientificTerm": 1536,
+        "Task": 894
+      },
+      "relations_by_type": {
+        "COMPARE": 166,
+        "CONJUNCTION": 400,
+        "EVALUATE-FOR": 313,
+        "FEATURE-OF": 173,
+        "HYPONYM-OF": 298,
+        "PART-OF": 179,
+        "USED-FOR": 1690
+      },
+      "relations_missing_entity_in_same_sentence": 0,
+      "spans_out_of_bounds": 0,
+      "overlap_pairs": 61,
+      "duplicate_entities": 0,
+      "relations_inter_sentence": 0,
+      "malformed_documents": 0,
+      "index_hypotheses": {
+        "entities": {
+          "local_inclusive": {
+            "valid": 1325,
+            "total": 5598
+          },
+          "local_exclusive": {
+            "valid": 996,
+            "total": 5598
+          },
+          "global_inclusive": {
+            "valid": 5598,
+            "total": 5598
+          },
+          "global_exclusive": {
+            "valid": 3827,
+            "total": 5598
+          }
+        },
+        "relations": {
+          "local_inclusive": {
+            "valid": 727,
+            "total": 3219
+          },
+          "local_exclusive": {
+            "valid": 427,
+            "total": 3219
+          },
+          "global_inclusive": {
+            "valid": 3219,
+            "total": 3219
+          },
+          "global_exclusive": {
+            "valid": 1514,
+            "total": 3219
+          }
+        }
+      },
+      "coreference_clusters": 720
+    },
+    "dev": {
+      "documents": 50,
+      "sentences": 275,
+      "tokens": 6521,
+      "entities_by_type": {
+        "Generic": 147,
+        "Material": 71,
+        "Method": 216,
+        "Metric": 38,
+        "OtherScientificTerm": 212,
+        "Task": 127
+      },
+      "relations_by_type": {
+        "COMPARE": 29,
+        "CONJUNCTION": 59,
+        "EVALUATE-FOR": 50,
+        "FEATURE-OF": 32,
+        "HYPONYM-OF": 44,
+        "PART-OF": 27,
+        "USED-FOR": 214
+      },
+      "relations_missing_entity_in_same_sentence": 0,
+      "spans_out_of_bounds": 0,
+      "overlap_pairs": 7,
+      "duplicate_entities": 0,
+      "relations_inter_sentence": 0,
+      "malformed_documents": 0,
+      "index_hypotheses": {
+        "entities": {
+          "local_inclusive": {
+            "valid": 200,
+            "total": 811
+          },
+          "local_exclusive": {
+            "valid": 146,
+            "total": 811
+          },
+          "global_inclusive": {
+            "valid": 811,
+            "total": 811
+          },
+          "global_exclusive": {
+            "valid": 555,
+            "total": 811
+          }
+        },
+        "relations": {
+          "local_inclusive": {
+            "valid": 118,
+            "total": 455
+          },
+          "local_exclusive": {
+            "valid": 59,
+            "total": 455
+          },
+          "global_inclusive": {
+            "valid": 455,
+            "total": 455
+          },
+          "global_exclusive": {
+            "valid": 210,
+            "total": 455
+          }
+        }
+      },
+      "coreference_clusters": 100
+    },
+    "test": {
+      "documents": 100,
+      "sentences": 551,
+      "tokens": 13401,
+      "entities_by_type": {
+        "Generic": 241,
+        "Material": 158,
+        "Method": 430,
+        "Metric": 71,
+        "OtherScientificTerm": 522,
+        "Task": 263
+      },
+      "relations_by_type": {
+        "COMPARE": 38,
+        "CONJUNCTION": 123,
+        "EVALUATE-FOR": 91,
+        "FEATURE-OF": 59,
+        "HYPONYM-OF": 67,
+        "PART-OF": 63,
+        "USED-FOR": 533
+      },
+      "relations_missing_entity_in_same_sentence": 0,
+      "spans_out_of_bounds": 0,
+      "overlap_pairs": 20,
+      "duplicate_entities": 0,
+      "relations_inter_sentence": 0,
+      "malformed_documents": 0,
+      "index_hypotheses": {
+        "entities": {
+          "local_inclusive": {
+            "valid": 400,
+            "total": 1685
+          },
+          "local_exclusive": {
+            "valid": 305,
+            "total": 1685
+          },
+          "global_inclusive": {
+            "valid": 1685,
+            "total": 1685
+          },
+          "global_exclusive": {
+            "valid": 1179,
+            "total": 1685
+          }
+        },
+        "relations": {
+          "local_inclusive": {
+            "valid": 205,
+            "total": 974
+          },
+          "local_exclusive": {
+            "valid": 126,
+            "total": 974
+          },
+          "global_inclusive": {
+            "valid": 974,
+            "total": 974
+          },
+          "global_exclusive": {
+            "valid": 471,
+            "total": 974
+          }
+        }
+      },
+      "coreference_clusters": 195
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "corpus": "SciERC",
+  "source_page_url": "https://nlp.cs.washington.edu/sciIE/",
+  "license": "non précisée sur la page source",
+  "downloaded_at": "2026-12-19T21:18:25+01:00",
+  "archives": [
+    {
+      "name": "sciERC_raw.tar.gz",
+      "url": "https://nlp.cs.washington.edu/sciIE/data/sciERC_raw.tar.gz",
+      "size_bytes": 3369626,
+      "sha256": "15863ae2bfecd68bd9da412048bbbe52886259644bb6afcb46129b86dca12750"
+    },
+    {
+      "name": "sciERC_processed.tar.gz",
+      "url": "https://nlp.cs.washington.edu/sciIE/data/sciERC_processed.tar.gz",
+      "size_bytes": 695340151,
+      "sha256": "bce752fb7ebe4acf570937d76ffb27c239cfc907e477a69075dc7082d0e72e9b"
+    }
+  ],
+  "extracted_data_files": [
+    {
+      "path": "processed_data/json/train.json",
+      "size_bytes": 720664,
+      "sha256": "04970819bd215fce8c60b3a64fccca15388b49eab2010bdc5f6d322b463568c3"
+    },
+    {
+      "path": "processed_data/json/dev.json",
+      "size_bytes": 103316,
+      "sha256": "61f21b224129e580a654b036ee6fffeeb1a0311f1009a38ea931c13612db040e"
+    },
+    {
+      "path": "processed_data/json/test.json",
+      "size_bytes": 213898,
+      "sha256": "7424da64e6214a90e39b09e47a74b3ded57dde86b4a7f848b3625d2c8ecdfbe1"
+    }
+  ]
+}
