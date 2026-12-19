@@ -1,0 +1,3 @@
+grobid_url: http://localhost:8070
+relation_min_score: 0.5
+timeout_seconds: 60

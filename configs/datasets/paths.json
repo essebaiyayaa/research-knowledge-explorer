@@ -1,0 +1,5 @@
+{
+  "raw_root": "data/raw",
+  "interim_root": "data/interim",
+  "processed_root": "data/processed"
+}

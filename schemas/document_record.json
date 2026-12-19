@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "document_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "document_id", "pdf_sha256", "title", "doi", "arxiv_id", "year", "venue", "openalex_id", "status", "status_message", "metadata_source", "authors", "citations"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "document_id": {"type": "string", "minLength": 1},
+    "pdf_sha256": {"type": ["string", "null"]},
+    "title": {"type": ["string", "null"]},
+    "doi": {"type": ["string", "null"]},
+    "arxiv_id": {"type": ["string", "null"]},
+    "year": {"type": ["integer", "null"], "minimum": 1},
+    "venue": {"type": ["string", "null"]},
+    "openalex_id": {"type": ["string", "null"]},
+    "status": {"type": "string", "enum": ["queued", "processing", "done", "failed"]},
+    "status_message": {"type": ["string", "null"]},
+    "metadata_source": {"type": "object", "additionalProperties": {"type": "string", "enum": ["grobid", "openalex", "both"]}},
+    "authors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "openalex_id", "orcid", "institutions"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "openalex_id": {"type": ["string", "null"]},
+          "orcid": {"type": ["string", "null"]},
+          "institutions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "openalex_id"],
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "openalex_id": {"type": ["string", "null"]}
+              }
+            }
+          }
+        }
+      }
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["openalex_id", "doi", "title"],
+        "properties": {
+          "openalex_id": {"type": ["string", "null"]},
+          "doi": {"type": ["string", "null"]},
+          "title": {"type": ["string", "null"]}
+        }
+      }
+    }
+  }
+}

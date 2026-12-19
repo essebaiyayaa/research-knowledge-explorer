@@ -1,0 +1,70 @@
+# Research Knowledge Explorer
+
+Socle du bloc données, baselines et ingestion du projet. Le projet utilise Python 3.11 uniquement.
+
+## Installation
+
+Python 3.11.9 (64-bit) a été installé pour l'utilisateur courant avec l'installeur Windows de python.org. Aucun outil système supplémentaire n'a été installé : `sklearn-crfsuite` et ses dépendances ont utilisé des roues binaires Windows.
+
+Créer l'environnement virtuel avec l'exécutable Python 3.11 :
+
+```powershell
+$python311 = Join-Path $env:LOCALAPPDATA "Programs\Python\Python311\python.exe"
+& $python311 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -e . --no-build-isolation
+```
+
+Sous Linux et Kaggle :
+
+```bash
+python3.11 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip install -e .
+```
+
+Le lanceur `py -3.11` ne détectait pas Python 3.11 pendant cette phase. Dès qu'il est corrigé côté système, les commandes peuvent utiliser `py -3.11` à la place du chemin d'installation.
+
+## Outils installés hors du projet
+
+- Python 3.11.9 (64-bit), installé pour l'utilisateur courant avec l'installeur Windows de python.org.
+- Aucun compilateur, gestionnaire de paquets système ou autre outil hors projet n'a été installé : `sklearn-crfsuite` a utilisé une roue binaire.
+
+Vérifier la dépendance CRF :
+
+```powershell
+.\.venv\Scripts\python.exe -c "import sklearn_crfsuite; print('sklearn_crfsuite import: OK')"
+```
+
+## Commandes de référence
+
+Après activation de l'environnement ou avec `.venv\Scripts\python.exe`, les commandes portables sont :
+
+```bash
+python -m rke.cli prepare-scierc
+python -m rke.cli prepare-scier
+python -m rke.cli train-crf
+python -m rke.cli train-re
+python -m rke.cli evaluate
+python -m rke.cli ingest-pdf
+```
+
+Les sous-commandes sont des squelettes pendant la phase 1, à l'exception de la démonstration :
+
+```bash
+python -m rke.cli evaluate --demo --config configs/demo.json
+python -m pytest
+```
+
+Le `Makefile` fournit les mêmes raccourcis sous Linux et Kaggle. Sous PowerShell, `scripts/rke.ps1` est une enveloppe de `python -m rke.cli`.
+
+## Contrat de données
+
+Les cinq JSON Schema versionnés se trouvent dans `schemas/`. Ils sont maintenus à la main : aucune génération depuis Pydantic n'est utilisée. Les fixtures minimales dans `tests/fixtures/` sont validées par les tests.
+
+## Données et secrets
+
+Les données SciERC/SciER, poids, PDF, sorties d'exécution et `.env` sont ignorés par Git. Copier `.env.example` vers `.env` uniquement lorsqu'une phase requiert `OPENALEX_API_KEY`.
+
+Les données devront être téléchargées et auditées à la phase suivante ; aucun corpus réel n'est inclus dans ce dépôt.

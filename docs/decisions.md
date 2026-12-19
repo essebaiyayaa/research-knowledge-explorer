@@ -1,0 +1,24 @@
+# Décisions d'architecture
+
+## Phase 1 - Socle et contrat de données
+
+Aya prend les décisions par défaut ci-dessous, les écrit ici et les communique par message à Amos et Fatima, sans réunion ni validation bloquante. Les retours sont acceptés tant qu'Amos n'a pas lancé ses entraînements ; ensuite, toute modification incompatible passe par une migration explicite de `schema_version`.
+
+| Sujet | Décision | Justification |
+|---|---|---|
+| Python et dépendances | Python 3.11 est la version d'exécution du projet. Les dépendances installées sont verrouillées dans `requirements.txt`. | Les trois environnements cibles (Windows, Linux et Kaggle) doivent reproduire le même socle. |
+| Séparation des données | Les données sont séparées entre `data/raw/`, `data/interim/` et `data/processed/<corpus>/<version>/`. | Les données source restent auditables et les sorties de chaque préparation restent attribuables à un corpus et une version. |
+| Validation des contrats | JSON Schema Draft 2020-12 est le seul mécanisme de validation. Pydantic reste une dépendance prévue du projet, mais ne valide pas les enregistrements de ce contrat. | Les cinq schémas sont des artefacts versionnés, lisibles par les trois membres et validables sans dupliquer les règles. |
+| Identifiants de contrat | Un exemple a l'identifiant `corpus/split/doc_id/sentence_id`; une entité et une relation ajoutent respectivement `#e<k>` et `#r<k>`. Les composantes `doc_id` et `sentence_id` ne contiennent ni `/` ni `#`. Un DOI ou nom de fichier est converti avec `safe_source_id` (slug stable et préfixe SHA-256). | Les identifiants sont globalement uniques entre corpus et restent sûrs dans un chemin logique. |
+| Offsets | Les offsets de tokens sont des intervalles `[token_start, token_end)` avec `token_end` exclusif. Les offsets de caractères sont conservés lorsqu'ils sont disponibles. | Cette convention lève l'ambiguïté de borne et permet de valider les spans contre les tokens et le texte source. |
+| Relations et candidats | Les relations sont des triplets orientés. `no_relation` n'existe que dans les fichiers d'entraînement. Les candidats sont intra-phrase, avec les deux paires ordonnées. `COMPARE`/`CONJUNCTION` (SciERC) et `COMPARE-WITH`/`SYNONYM-OF` (SciER) sont symétriques. | Cette politique est gelée avant les entraînements d'Amos ; elle évite de confondre orientation textuelle et orientation relationnelle. |
+| Ratio de négatifs | `negative_ratio: null` signifie tous les négatifs au départ. Les fichiers `relations/train.jsonl` conservent tous les candidats ; le ratio est un paramètre d'entraînement réglé sur `dev` seulement, jamais sur `test` ni `test_ood`. | Le même jeu de candidats est livré à tous les modèles et la comparaison reste loyale. |
+| JSONL et version | Les échanges sont en JSONL versionné par `schema_version`. Tout changement incompatible entraîne une migration explicite. | Les producteurs et consommateurs peuvent évoluer sans interprétation silencieuse. |
+| Splits | Les splits d'origine, séparés au niveau document, restent distincts. SciER utilise `train`, `dev`, `test` et `test_ood`; `test_ood` n'est jamais fusionné avec `test`. | Toute sélection utilise `dev` uniquement ; les évaluations ID et OOD restent indépendantes. |
+| Reproductibilité | Chaque exécution conserve la seed, la version du code, la version des données et la commande complète. | Un résultat doit être rejouable et attribuable, même si l'infrastructure optionnelle est ajoutée plus tard. |
+| Corpus alimentant le graphe | SciERC seul. | La spécification UI expose des types et relations absents de SciER. |
+| Relations SciER dans le graphe | Les relations propres à SciER restent dans les fichiers d'évaluation et ne sont pas chargées dans Neo4j. Une table de correspondance explicite ne sera ajoutée que si le besoin apparaît. | Évite une fusion automatique de sémantique ou de direction. |
+| Noms de relations | Les labels d'entraînement et d'évaluation gardent leurs tirets; le mapping tiret vers underscore est fait une seule fois à la frontière du module d'ingestion vers le graphe. | Neo4j accepte les noms sans tiret sans backticks, tandis que les métriques doivent rester fidèles au corpus. |
+| Interfaces d'inférence | Les modèles implémentent `NerPredictor` et `RelationPredictor`. | L'ingestion pourra passer de la baseline aux modèles d'Amos sans modification de pipeline. |
+| Chevauchements BIO | Aucune règle n'est choisie avant l'audit des corpus réels. Aya choisira une règle par corpus, la documentera ici et l'appliquera une seule fois dans les fichiers livrés. | Le plan interdit de corriger silencieusement des annotations réelles. |
+| OpenAlex sans clé | Décision différée à la phase OpenAlex : erreur bloquante explicite ou mode limité avec avertissement. | Cette phase ne requiert pas de clé ni d'appel réseau OpenAlex. |

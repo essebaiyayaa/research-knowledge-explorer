@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "entity_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "entity_id", "doc_id", "sentence_id", "text", "type", "token_start", "token_end", "char_start", "char_end", "is_gold"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
+    "canonical_id": {"type": ["string", "null"]},
+    "doc_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
+    "sentence_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
+    "text": {"type": "string", "minLength": 1},
+    "type": {"type": "string", "minLength": 1},
+    "token_start": {"type": "integer", "minimum": 0},
+    "token_end": {"type": "integer", "minimum": 1},
+    "char_start": {"type": ["integer", "null"], "minimum": 0},
+    "char_end": {"type": ["integer", "null"], "minimum": 1},
+    "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "model_name": {"type": ["string", "null"]},
+    "model_version": {"type": ["string", "null"]},
+    "is_gold": {"type": "boolean"}
+  },
+  "allOf": [
+    {"if": {"properties": {"is_gold": {"const": false}}}, "then": {"properties": {"score": {"type": "number"}, "model_name": {"type": "string", "minLength": 1}, "model_version": {"type": "string", "minLength": 1}}, "required": ["score", "model_name", "model_version"]}}
+  ]
+}

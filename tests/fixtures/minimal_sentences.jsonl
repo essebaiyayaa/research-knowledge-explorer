@@ -1,0 +1,2 @@
+{"schema_version":"1.0","corpus":"fixture","split":"train","doc_id":"fixture-doc","sentence_id":"0","tokens":["BERT","improves","NER","."],"text":"BERT improves NER.","token_char_offsets":[[0,4],[5,13],[14,17],[17,18]],"section":"abstract","page":1,"source":"fixture"}
+{"schema_version":"1.0","corpus":"fixture","split":"train","doc_id":"fixture-doc","sentence_id":"1","tokens":["CRF","mentions","accuracy","."],"text":"CRF mentions accuracy.","token_char_offsets":[[0,3],[4,12],[13,21],[21,22]],"section":"abstract","page":1,"source":"fixture"}

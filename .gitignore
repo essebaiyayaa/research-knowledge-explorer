@@ -1,0 +1,27 @@
+# Environnement et caches Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Données, modèles et sorties d'exécution
+data/raw/
+data/interim/
+data/processed/
+artifacts/
+models/
+*.pt
+*.ckpt
+*.pdf
+*.docx
+*.pptx
+!tests/fixtures/**/*.pdf
+docs/reference/
+
+# Secrets et configuration locale
+.env
+!.env.example
+

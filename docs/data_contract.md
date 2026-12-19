@@ -1,0 +1,41 @@
+# Contrat de données partagé
+
+## Version, validation et identifiants
+
+Tous les enregistrements portent `schema_version: "1.0"`. Les fichiers de `schemas/` sont la source de vérité et sont validés avec JSON Schema Draft 2020-12. Un changement incompatible impose une nouvelle version majeure et une migration explicite.
+
+Un exemple utilise `corpus/split/doc_id/sentence_id`. Les identifiants d'entité et de relation sont respectivement `corpus/split/doc_id/sentence_id#e<k>` et `corpus/split/doc_id/sentence_id#r<k>`. `doc_id` et `sentence_id` ne doivent contenir ni `/` ni `#`. Pour un DOI ou un nom de fichier, `rke.ids.safe_source_id` produit un slug normalisé suivi d'un préfixe SHA-256 stable ; le texte source complet reste dans les métadonnées, pas dans cet identifiant technique.
+
+Les offsets de tokens sont des intervalles `[token_start, token_end)` : `token_start` est inclus et `token_end` est exclu. Si les offsets de caractères sont disponibles, `char_start` et `char_end` correspondent respectivement au début du premier token et à la fin du dernier token du span.
+
+`sentence_record.split` accepte `train`, `dev`, `test`, `test_ood` et `inference`. `inference` est réservé aux phrases extraites d'un PDF et porte `corpus: "ingestion"`.
+
+Pour tout `entity_record` ou `relation_record` avec `is_gold: false`, `score`, `model_name` et `model_version` sont obligatoires et non nuls. Les valeurs gold peuvent laisser ces champs à `null`.
+
+## Noms de relations
+
+L'entraînement et l'évaluation gardent strictement le label fourni par le corpus. À la frontière du paquet graphe, le nom Neo4j est obtenu en remplaçant chaque tiret du label par un underscore.
+
+| Label du corpus | Label paquet graphe |
+|---|---|
+| `USED-FOR` | `USED_FOR` |
+| `EVALUATE-FOR` | `EVALUATE_FOR` |
+| tout autre label avec `-` | même label avec `-` remplacé par `_` |
+
+Le mapping s'applique uniquement aux relations SciERC retenues pour le graphe. Les relations propres à SciER ne sont pas chargées dans Neo4j dans la décision par défaut actuelle.
+
+## Types pour le graphe
+
+| Corpus | Type du corpus | Type affiché dans le graphe | Règle |
+|---|---|---|---|
+| SciERC | `Method` | `Method` | conservé |
+| SciERC | `Task` | `Task` | conservé |
+| SciERC | `Material` | `Dataset` | correspondance explicite de la spec UI |
+| SciERC | `Metric` | `Metric` | conservé |
+| SciERC | `OtherScientificTerm` | `Other term` | conservé |
+| SciERC | `Generic` | aucun | filtré avant le graphe, conservé pour les métriques |
+| SciER | `Dataset`, `Method`, `Task` | aucun par défaut | SciER n'alimente pas le graphe dans la version actuelle |
+
+## Score de confiance CRF
+
+Pour une entité prédite par la CRF, le score est la moyenne des marginales du label BIO prédit sur les tokens de son span. Ce score est obligatoire dans chaque `entity_record` prédit et reste nul pour une vérité terrain.

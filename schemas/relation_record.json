@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "relation_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "relation_id", "head_entity_id", "tail_entity_id", "label", "evidence_sentence", "page", "is_gold"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "relation_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#r[0-9]+$"},
+    "head_entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
+    "tail_entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
+    "label": {"type": "string", "minLength": 1},
+    "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "evidence_sentence": {"type": "string", "minLength": 1},
+    "page": {"type": ["integer", "null"], "minimum": 1},
+    "model_name": {"type": ["string", "null"]},
+    "model_version": {"type": ["string", "null"]},
+    "is_gold": {"type": "boolean"}
+  },
+  "allOf": [
+    {"if": {"properties": {"is_gold": {"const": false}}}, "then": {"properties": {"score": {"type": "number"}, "model_name": {"type": "string", "minLength": 1}, "model_version": {"type": "string", "minLength": 1}}, "required": ["score", "model_name", "model_version"]}}
+  ]
+}
