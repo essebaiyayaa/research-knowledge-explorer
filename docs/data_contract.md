@@ -6,6 +6,8 @@ Tous les enregistrements portent `schema_version: "1.0"`. Les fichiers de `schem
 
 Un exemple utilise `corpus/split/doc_id/sentence_id`. Les identifiants d'entité et de relation sont respectivement `corpus/split/doc_id/sentence_id#e<k>` et `corpus/split/doc_id/sentence_id#r<k>`. `doc_id` et `sentence_id` ne doivent contenir ni `/` ni `#`. Pour une valeur qui contient un caractère hors de `[A-Za-z0-9._-]`, dont un DOI, un nom de fichier, un espace ou une parenthèse, `rke.ids.safe_record_component` utilise `safe_source_id` : slug normalisé puis préfixe SHA-256 stable. La valeur brute est conservée dans `source_doc_id` des enregistrements de phrase, d'entité et de document.
 
+Une paire orientée utilise `corpus/split/doc_id/sentence_id#p<head_index>-<tail_index>`. Les deux indices sont ceux des identifiants canoniques des entités, donc les deux orientations d'une même paire ont des identifiants distincts.
+
 Les offsets de tokens sont des intervalles `[token_start, token_end)` : `token_start` est inclus et `token_end` est exclu. Si les offsets de caractères sont disponibles, `char_start` et `char_end` correspondent respectivement au début du premier token et à la fin du dernier token du span.
 
 Pour les adaptateurs issus de corpus annotés au niveau document, `source_token_start`, `source_token_end_inclusive` et `sentence_token_offset` conservent les indices d'origine et le décalage de phrase. Les champs canoniques `token_start` et `token_end` restent locaux à la phrase et suivent `[start, end)`.
@@ -30,6 +32,8 @@ L'entraînement et l'évaluation gardent strictement le label fourni par le corp
 
 Les labels des corpus restent dans leur casse exacte jusqu'aux métriques. Le mapping s'applique uniquement à la frontière du graphe et aux relations SciERC retenues pour le graphe. Les relations propres à SciER ne sont pas chargées dans Neo4j dans la décision par défaut actuelle.
 
+Les tables exhaustives de cet export sont `configs/graph/scierc_type_map.json` et `configs/graph/scierc_relation_map.json`. La seule fonction autorisée pour cette frontière est `rke.data.graph.convert_graph_label` ; elle échoue explicitement lorsqu'un type ou label est absent de sa table. Aucun remplacement implicite de tiret ou de casse ne doit être ajouté ailleurs.
+
 ## Types pour le graphe
 
 | Corpus | Type du corpus | Type affiché dans le graphe | Règle |
@@ -45,3 +49,11 @@ Les labels des corpus restent dans leur casse exacte jusqu'aux métriques. Le ma
 ## Score de confiance CRF
 
 Pour une entité prédite par la CRF, le score est la moyenne des marginales du label BIO prédit sur les tokens de son span. Ce score est obligatoire dans chaque `entity_record` prédit et reste nul pour une vérité terrain.
+
+## Paires de relations SciERC
+
+`schemas/pair_record.json` décrit les paires exhaustives de `data/processed/scierc/v1/relations/`. Les champs `head_in_bio` et `tail_in_bio` indiquent l'appartenance à la vérité BIO plate ; ils ne filtrent jamais les candidats. `no_relation` est un label de paire seulement, interdit dans `relation_record` et dans l'export graphe. La politique complète est versionnée dans `docs/candidate_policy.md`.
+
+## Export gold graphe SciERC
+
+Les quatre JSONL de `data/processed/scierc/v1/graph/` ont chacun un schéma minimal distinct : `graph_document_record.json`, `graph_sentence_record.json`, `graph_entity_record.json` et `graph_relation_record.json`. Les documents conservent seulement l'identité, le split, les métadonnées inconnues à `null` et l'état `done`. Les entités gardent à la fois le type source et le type de graphe. Les relations gardent le label source, le label de graphe, leur phrase de preuve, `page: null`, `model_name: "gold-annotation"`, `model_version: "scierc-v1"`, `is_gold: true`, `score: null` et `canonical_id: null` pour les entités. Cela fournit à Neo4j la provenance nécessaire sans inventer une métadonnée, un score ou une résolution.

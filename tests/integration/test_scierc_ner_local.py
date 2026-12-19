@@ -26,3 +26,6 @@ def test_scierc_ner_round_trip_and_expected_drop_counts() -> None:
             ]
             assert decoded == expected_entities
         assert len(dropped) == expected
+    declared = json.loads((ROOT / "configs" / "datasets" / "scierc_labels.json").read_text(encoding="utf-8"))
+    label_map = json.loads((NER_DIR / "label_map.json").read_text(encoding="utf-8"))
+    assert label_map["types"] == sorted(declared["entity_types"])
