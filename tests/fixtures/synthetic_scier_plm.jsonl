@@ -1,0 +1,2 @@
+{"synthetic": true, "doc_id": "synthetic-1", "doc_tokens": ["A", "model", "tests", "data", "."], "sentences": [["A", "model"], ["tests", "data", "."]], "ner": [[[0, 1, "Method"]], [[2, 2, "Task"], [3, 3, "Dataset"]]], "relations": [[], [[2, 2, 3, 3, "Used-For"]]]}
+{"synthetic": true, "doc_id": "synthetic-invalid", "doc_tokens": ["one", "two"], "sentences": [["one", "two"]], "ner": [[[0, 1, "Method"], [1, 1, "Task"], [0, 1, "Method"], [5, 5, "Dataset"]]], "relations": [[[0, 1, 1, 1, "Used-For"], [0, 1, 4, 4, "Part-Of"]]]}

@@ -1,0 +1,1 @@
+{"synthetic": true, "doc_key": "synthetic-scierc", "clusters": [[[0, 0], [3, 3]]], "sentences": [["A", "model"], ["tests", "data", "."]], "ner": [[[0, 1, "Method"]], [[2, 2, "Task"], [3, 3, "Material"]]], "relations": [[], [[2, 2, 3, 3, "USED-FOR"]]]}

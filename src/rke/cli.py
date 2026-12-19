@@ -49,11 +49,34 @@ def _write_demo_outputs(config_path: Path, output_dir: Path | None) -> int:
     return 0
 
 
+def _audit_data(corpus: str) -> int:
+    if corpus == "scier":
+        from rke.data.audit import audit_scier_directory
+
+        candidates = list((PROJECT_ROOT / "data" / "raw" / "scier").glob("SciER-*/SciER/PLM"))
+        if len(candidates) != 1:
+            raise SystemExit("Le dossier PLM SciER brut est introuvable ou ambigu.")
+        report = audit_scier_directory(candidates[0])
+    elif corpus == "scierc":
+        from rke.data.audit import audit_scierc_directory
+
+        report = audit_scierc_directory(PROJECT_ROOT / "data" / "raw" / "scierc" / "processed_data" / "json")
+    else:
+        raise SystemExit(f"Corpus non pris en charge : {corpus}")
+    output = PROJECT_ROOT / "artifacts" / f"data_audit_{corpus}.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(output.relative_to(PROJECT_ROOT))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m rke.cli")
     subparsers = parser.add_subparsers(dest="command", required=True)
     for command in ("prepare-scierc", "prepare-scier", "train-crf", "train-re", "ingest-pdf"):
         subparsers.add_parser(command)
+    audit = subparsers.add_parser("audit-data")
+    audit.add_argument("--corpus", choices=("scier", "scierc"), required=True)
     evaluate = subparsers.add_parser("evaluate")
     evaluate.add_argument("--demo", action="store_true")
     evaluate.add_argument("--config", type=Path, default=Path("configs/demo.json"))
@@ -65,6 +88,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "evaluate" and args.demo:
         return _write_demo_outputs(args.config, args.output_dir)
+    if args.command == "audit-data":
+        return _audit_data(args.corpus)
     if args.command == "evaluate":
         raise SystemExit("L'évaluation réelle sera implémentée à l'étape 5.")
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
