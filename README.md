@@ -43,7 +43,10 @@ Après activation de l'environnement ou avec `.venv\Scripts\python.exe`, les com
 
 ```bash
 python -m rke.cli prepare-scierc
+python -m rke.cli prepare-scierc --stage canonical
 python -m rke.cli prepare-scier
+python -m rke.cli audit-data --corpus scierc
+python -m rke.cli audit-data --corpus scier
 python -m rke.cli train-crf
 python -m rke.cli train-re
 python -m rke.cli evaluate

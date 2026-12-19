@@ -8,6 +8,10 @@ Un exemple utilise `corpus/split/doc_id/sentence_id`. Les identifiants d'entité
 
 Les offsets de tokens sont des intervalles `[token_start, token_end)` : `token_start` est inclus et `token_end` est exclu. Si les offsets de caractères sont disponibles, `char_start` et `char_end` correspondent respectivement au début du premier token et à la fin du dernier token du span.
 
+Pour les adaptateurs issus de corpus annotés au niveau document, `source_token_start`, `source_token_end_inclusive` et `sentence_token_offset` conservent les indices d'origine et le décalage de phrase. Les champs canoniques `token_start` et `token_end` restent locaux à la phrase et suivent `[start, end)`.
+
+Pour SciERC à cette étape, `text` est reconstruit exactement par `" ".join(tokens)`. `token_char_offsets` est calculé sur ce texte reconstruit : chaque paire désigne le début inclus et la fin exclue du token correspondant. Cette reconstruction est une représentation de travail ; elle ne remplace pas le texte brut source.
+
 `sentence_record.split` accepte `train`, `dev`, `test`, `test_ood` et `inference`. `inference` est réservé aux phrases extraites d'un PDF et porte `corpus: "ingestion"`.
 
 Pour tout `entity_record` ou `relation_record` avec `is_gold: false`, `score`, `model_name` et `model_version` sont obligatoires et non nuls. Les valeurs gold peuvent laisser ces champs à `null`.

@@ -11,6 +11,7 @@
     "doc_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
     "source_doc_id": {"type": ["string", "null"], "minLength": 1},
     "sentence_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
+    "sentence_token_offset": {"type": "integer", "minimum": 0},
     "tokens": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
     "text": {"type": "string"},
     "token_char_offsets": {"type": "array", "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}}},
