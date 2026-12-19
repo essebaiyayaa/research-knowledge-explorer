@@ -1,0 +1,1 @@
+{"synthetic": true, "doc_key": "synthetic-overlaps", "clusters": [], "sentences": [["a", "b", "c", "d"], ["e", "f", "g", "h"], ["i", "j", "k"]], "ner": [[[0, 3, "Task"], [1, 2, "Method"]], [[4, 6, "Task"], [6, 7, "Method"]], [[8, 9, "Metric"], [8, 9, "OtherScientificTerm"]]], "relations": [[], [], []]}

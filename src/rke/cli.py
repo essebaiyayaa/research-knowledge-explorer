@@ -70,10 +70,29 @@ def _audit_data(corpus: str) -> int:
     return 0
 
 
+def _prepare_scierc_canonical() -> int:
+    from rke.data.adapters import prepare_scierc_canonical
+
+    config = _read_config(PROJECT_ROOT / "configs" / "models" / "baselines.json")
+    result = prepare_scierc_canonical(
+        PROJECT_ROOT / "data" / "raw" / "scierc" / "processed_data" / "json",
+        PROJECT_ROOT / "data" / "interim" / "scierc",
+        int(config["seed"]),
+    )
+    audit_path = PROJECT_ROOT / "artifacts" / "data_audit_scierc.json"
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    audit["canonical_preparation"] = result
+    audit_path.write_text(json.dumps(audit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(audit_path.relative_to(PROJECT_ROOT))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m rke.cli")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    for command in ("prepare-scierc", "prepare-scier", "train-crf", "train-re", "ingest-pdf"):
+    prepare_scierc = subparsers.add_parser("prepare-scierc")
+    prepare_scierc.add_argument("--stage", choices=("canonical",), required=True)
+    for command in ("prepare-scier", "train-crf", "train-re", "ingest-pdf"):
         subparsers.add_parser(command)
     audit = subparsers.add_parser("audit-data")
     audit.add_argument("--corpus", choices=("scier", "scierc"), required=True)
@@ -90,6 +109,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _write_demo_outputs(args.config, args.output_dir)
     if args.command == "audit-data":
         return _audit_data(args.corpus)
+    if args.command == "prepare-scierc":
+        return _prepare_scierc_canonical()
     if args.command == "evaluate":
         raise SystemExit("L'évaluation réelle sera implémentée à l'étape 5.")
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
