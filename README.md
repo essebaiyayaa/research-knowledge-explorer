@@ -44,6 +44,7 @@ Après activation de l'environnement ou avec `.venv\Scripts\python.exe`, les com
 ```bash
 python -m rke.cli prepare-scierc
 python -m rke.cli prepare-scierc --stage canonical
+python -m rke.cli prepare-scierc --stage ner
 python -m rke.cli prepare-scier
 python -m rke.cli audit-data --corpus scierc
 python -m rke.cli audit-data --corpus scier
@@ -61,6 +62,10 @@ python -m pytest
 ```
 
 Le `Makefile` fournit les mêmes raccourcis sous Linux et Kaggle. Sous PowerShell, `scripts/rke.ps1` est une enveloppe de `python -m rke.cli`.
+
+## Sortie NER SciERC
+
+La commande `python -m rke.cli prepare-scierc --stage ner` écrit les fichiers versionnés de données localement dans `data/processed/scierc/v1/ner/`. Les tokens restent ceux du corpus et ne sont pas retokenisés. Les fichiers BIO ne contiennent jamais `-100` : Amos l'ajoute seulement au moment de l'alignement avec les sous-tokens du modèle.
 
 ## Contrat de données
 

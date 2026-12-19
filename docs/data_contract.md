@@ -10,7 +10,9 @@ Les offsets de tokens sont des intervalles `[token_start, token_end)` : `token_s
 
 Pour les adaptateurs issus de corpus annotés au niveau document, `source_token_start`, `source_token_end_inclusive` et `sentence_token_offset` conservent les indices d'origine et le décalage de phrase. Les champs canoniques `token_start` et `token_end` restent locaux à la phrase et suivent `[start, end)`.
 
-Pour SciERC à cette étape, `text` est reconstruit exactement par `" ".join(tokens)`. `token_char_offsets` est calculé sur ce texte reconstruit : chaque paire désigne le début inclus et la fin exclue du token correspondant. Cette reconstruction est une représentation de travail ; elle ne remplace pas le texte brut source.
+Pour SciERC à cette étape, `text` est reconstruit exactement par `" ".join(tokens)`. La ponctuation est donc séparée, par exemple `network .`. `token_char_offsets` est calculé sur ce texte reconstruit : chaque paire désigne le début inclus et la fin exclue du token correspondant. Cette reconstruction est une représentation de travail ; elle ne remplace pas le texte brut source.
+
+Les exemples NER plats SciERC v1 sont dans `data/processed/scierc/v1/ner/` et suivent `schemas/ner_example.json`. Les champs `entities` contiennent seulement les entités encodées dans BIO ; `dropped_entities` rend traçables les entités retirées par la règle de chevauchement. La valeur sentinelle `-100` n'est jamais écrite dans ces fichiers : le modèle à sous-tokens l'ajoutera côté entraînement.
 
 `sentence_record.split` accepte `train`, `dev`, `test`, `test_ood` et `inference`. `inference` est réservé aux phrases extraites d'un PDF et porte `corpus: "ingestion"`.
 
