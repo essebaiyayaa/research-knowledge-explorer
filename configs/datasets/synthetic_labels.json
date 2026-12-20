@@ -1,0 +1,11 @@
+{
+  "corpus": "synthetic",
+  "entity_types": [
+    "Method",
+    "Task"
+  ],
+  "relation_labels": [
+    "USED-FOR"
+  ],
+  "symmetric_relation_labels": []
+}

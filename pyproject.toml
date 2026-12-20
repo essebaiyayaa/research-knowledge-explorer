@@ -15,3 +15,6 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: tests that read local prepared corpus files and skip when those files are absent",
+]

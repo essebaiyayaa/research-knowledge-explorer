@@ -1,0 +1,23 @@
+{
+  "corpus": "scier",
+  "entity_types": [
+    "Dataset",
+    "Method",
+    "Task"
+  ],
+  "relation_labels": [
+    "Benchmark-For",
+    "Compare-With",
+    "Evaluated-With",
+    "Part-Of",
+    "SubClass-Of",
+    "SubTask-Of",
+    "Synonym-Of",
+    "Trained-With",
+    "Used-For"
+  ],
+  "symmetric_relation_labels": [
+    "Compare-With",
+    "Synonym-Of"
+  ]
+}
