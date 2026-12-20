@@ -65,3 +65,22 @@ Les paires SciER v1 sont dans `data/processed/scier/v1/relations/`, avec `train`
 ## Export gold graphe SciERC
 
 Les quatre JSONL de `data/processed/scierc/v1/graph/` ont chacun un schéma minimal distinct : `graph_document_record.json`, `graph_sentence_record.json`, `graph_entity_record.json` et `graph_relation_record.json`. Les documents conservent seulement l'identité, le split, les métadonnées inconnues à `null` et l'état `done`. Les entités gardent à la fois le type source et le type de graphe. Les relations gardent le label source, le label de graphe, leur phrase de preuve, `page: null`, `model_name: "gold-annotation"`, `model_version: "scierc-v1"`, `is_gold: true`, `score: null` et `canonical_id: null` pour les entités. Cela fournit à Neo4j la provenance nécessaire sans inventer une métadonnée, un score ou une résolution.
+
+## Normalisation des noms d'entités
+
+`rke.ingestion.names.normalize_entity_name` produit une clé de comparaison. La forme affichée n'est pas modifiée. Les règles, dans l'ordre, sont :
+
+1. Unicode NFKC ;
+2. unification des tirets Unicode vers `-` ;
+3. espaces répétés réduits à un espace ;
+4. ponctuation ou parenthèse non fermée retirée en bord, par exemple `Scientific Information Extractor ( SCIIE` devient `scientific information extractor` ;
+5. casse normalisée ;
+6. déterminants de tête retirés : `the`, `this`, `our`, `a`, `an` ;
+7. pluriel simple vers singulier (`datasets` vers `dataset`) ;
+8. suffixe générique final `model`, `method`, `approach` ou `algorithm` retiré seulement si le reste compte au moins 2 tokens et au moins 4 caractères. `language model` ne devient jamais `language`.
+
+Les alias ne viennent que de `configs/resolution/aliases_v1.json`. `canonical_id` vaut `{graph_type}:{sha256(graph_type|nom_normalisé)}`. Deux types de graphe distincts ne fusionnent jamais.
+
+## Paquet d'ingestion
+
+Chaque document ingéré produit `data/processed/ingestion/v1/<doc_id>/` avec `documents.jsonl`, `sentences.jsonl`, `entities.jsonl`, `relations.jsonl`, `persons.jsonl`, `organizations.jsonl`, `authored.jsonl`, `affiliated_with.jsonl`, `cites.jsonl`, `mentions.jsonl` et `MANIFEST.json`. Les schémas `graph_*_record.json` acceptent des champs optionnels de provenance : `match_method`, `metadata_source`, `quality_flags`, `element_type`, `selection_method`, `head_canonical_id`, `tail_canonical_id`. Ces ajouts sont rétrocompatibles avec l'export gold ; `schema_version` reste `1.0`.

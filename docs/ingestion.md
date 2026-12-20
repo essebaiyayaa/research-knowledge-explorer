@@ -1,6 +1,6 @@
 # Ingestion PDF avec GROBID
 
-Cette phase extrait la structure d'un PDF, écrit des `document_record` et des `sentence_record`, puis appelle uniquement `NerPredictor` et `RelationPredictor`. OpenAlex et la résolution d'entités sont hors périmètre.
+Cette phase extrait la structure d'un PDF, écrit des `document_record` et des `sentence_record`, appelle `NerPredictor` et `RelationPredictor`, puis enrichit les métadonnées avec OpenAlex et résout les mentions scientifiques.
 
 ## Image Docker
 
@@ -35,7 +35,7 @@ La langue est détectée avec `langdetect` sur l'abstract. Un PDF sans texte est
 
 Modes : `abstract_only`, `key_sections` et `full_text`. Chaque section porte une raison d'inclusion ou d'exclusion.
 
-`key_sections` retient l'abstract et les titres contenant l'un des mots-clés de `configs/ingestion.yaml` : `method`, `model`, `approach`, `experiment`, `evaluation`, `result`, `dataset`, `data`, `implementation`, `analysis`, `discussion`, `baseline`, `ablation`, `architecture`, `setup`, `construction`. Ces titres portent en général la contribution, le protocole et les résultats utiles à l'extraction d'entités et de relations. Sont exclus, même s'ils contiennent un mot-clé : related work, references, bibliography, acknowledgments et appendix, y compris les titres d'annexe du type `C More analysis`. Un titre terminé par `:` ou commençant par `###` n'est pas une vraie section : il hérite de l'inclusion de la section précédente. Dès qu'un titre d'annexe apparaît, toutes les sections suivantes sont exclues, car GROBID aplatit les annexes.
+`key_sections` retient l'abstract et les titres contenant l'un des mots-clés de `configs/ingestion.yaml` : `method`, `model`, `approach`, `experiment`, `evaluation`, `result`, `dataset`, `data`, `implementation`, `analysis`, `discussion`, `baseline`, `ablation`, `architecture`, `setup`, `construction`. Ces titres portent en général la contribution, le protocole et les résultats utiles à l'extraction d'entités et de relations. Sont exclus, même s'ils contiennent un mot-clé : related work, references, bibliography, acknowledgments et appendix, y compris les titres d'annexe du type `C More analysis`. Un titre terminé par `:` ou commençant par `###` n'est pas une vraie section : il hérite de l'inclusion de la section précédente. Dès qu'un titre d'annexe apparaît, toutes les sections suivantes sont exclues, car GROBID aplatit les annexes. Les `div` sans titre, nommés `section-N`, restent soumis à la même règle de mots-clés : un titre artificiel `section-21` ne contient aucun mot-clé, donc la section est exclue. Ce n'est pas la raison d'exclusion des annexes.
 
 Repli configurable : si le mode est `key_sections` et que l'abstract est vide, ou que moins de `min_selected_sentences` phrases sont retenues (`20` par défaut), la sélection bascule sur `full_text` sans les références. La raison `selection_fallback` est écrite dans l'état du papier et dans `sentence_provenance.jsonl`. Les identifiants de phrases restent dérivés de l'index de section, du titre et du rang : une phrase déjà produite garde le même identifiant.
 
@@ -52,11 +52,23 @@ Aucun indicateur ne bloque le traitement. Ils sont écrits dans `quality_flags` 
 
 ## Sorties
 
-Les phrases ont `corpus: ingestion` et `split: inference`. `doc_id` est le SHA-256 du PDF. Le texte conservé est celui de GROBID. La provenance (hash du PDF, version GROBID, section, page, repli de sélection, `element_type`) est dans le `sentence_record` pour la section et la page, et dans `provenance.json` plus `sentence_provenance.jsonl` pour le reste. `element_type` vaut `abstract`, `body`, `caption` ou `table` d'après le TEI. Le contenu des tableaux est exclu des phrases envoyées au NER et à la RE ; la légende reste comme `caption`. Une seconde exécution réécrit les mêmes identifiants : aucune phrase n'est dupliquée.
+Les phrases ont `corpus: ingestion` et `split: inference`. `doc_id` est le SHA-256 du PDF. Le texte conservé est celui de GROBID. La provenance (hash du PDF, version GROBID, section, page, repli de sélection, `element_type`) est dans le `sentence_record` pour la section et la page, et dans `provenance.json` plus `sentence_provenance.jsonl` pour le reste. `element_type` vaut `abstract`, `body`, `caption` ou `table` d'après le TEI. Le contenu des tableaux est exclu des phrases envoyées au NER et à la RE ; la légende reste comme `caption`. Les légendes de figures et de tableaux situées après des sections exclues, y compris lorsque GROBID les place en fin de `body`, ne sont pas envoyées au NER. Une seconde exécution réécrit les mêmes identifiants : aucune phrase n'est dupliquée.
 
 Tant que d'autres modèles ne sont pas branchés, l'implémentation par défaut charge le CRF SciERC `artifacts/models/crf/crf.joblib` et la régression logistique `artifacts/models/logistic_regression/lr_seed_11.joblib`. Chaque prédiction porte `model_name` et `model_version`. Le tokenizer spaCy `en_core_web_sm` diffère de celui des corpus d'entraînement ; l'écart est accepté.
 
-Le seuil de relations est `relation_min_score: 0.5`. Les relations sous ce seuil sont écrites à part dans `relations_below_threshold.jsonl`. Les `Generic` ne sont pas filtrés. Si moins de trois entités sont trouvées, le pipeline affiche `Few scientific entities found` et conserve le papier.
+Le seuil de relations est `relation_min_score: 0.5`. Les relations sous ce seuil sont écrites à part dans `relations_below_threshold.jsonl`. Les fichiers filtrés pour le graphe retirent les `Generic`, les relations dont une extrémité est `Generic`, et les relations de score inférieur au seuil. Si moins de trois entités sont trouvées, le pipeline affiche `Few scientific entities found` et conserve le papier.
+
+## OpenAlex
+
+La clé est lue dans `.env` par `python-dotenv`, variable `OPENALEX_API_KEY`, et envoyée dans l'en-tête `Authorization: Bearer`. Elle n'entre jamais dans une clé de cache, une URL de trace ou un journal. Sans clé, l'ingestion s'arrête, sauf `--no-openalex`.
+
+Requêtes retenues, d'après la documentation OpenAlex :
+
+- DOI : `GET /works/doi:{doi}`
+- arXiv : `GET /works/arxiv:{id}`
+- titre : `GET /works?filter=title.search:{titre},publication_year:{année},raw_author_name.search:"{premier auteur}"` avec `per_page` et `select`
+
+Le cache est sous `data/interim/ingestion/openalex/`. La clé de cache est le SHA-256 de la requête normalisée, sans la clé API.
 
 ## PDF d'essai et licence
 
