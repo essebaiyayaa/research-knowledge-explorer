@@ -1,5 +1,22 @@
 {
   "seed": 42,
   "negative_ratio": null,
-  "negative_sampling_seed": 42
+  "negative_sampling_seed": 42,
+  "crf": {
+    "pos_model": "en_core_web_sm==3.8.0",
+    "grid": {
+      "c1": [0.0, 0.1],
+      "c2": [0.01, 0.1],
+      "max_iterations": [100]
+    }
+  },
+  "logistic_regression": {
+    "grid": {
+      "negative_ratio": [null, 3.0],
+      "C": [0.5, 1.0],
+      "class_weight": [null, "balanced"],
+      "rejection_threshold": [0.0, 0.5]
+    },
+    "seeds": [11, 22, 33]
+  }
 }
