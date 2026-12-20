@@ -58,3 +58,13 @@ Aya prend les décisions par défaut ci-dessous, les écrit ici et les communiqu
 | Doublons et conflits de labels SciER | Pour les paires seulement, les doublons exacts gardent le plus petit `relation_id` au sens lexicographique de la chaîne, pas l'ordre numérique du suffixe `#r`. Une paire orientée annotée avec deux labels distincts garde aussi le plus petit `relation_id` lexicographique ; l'autre relation reste dans l'interim canonique. Mesuré : 7 doublons exacts en train, 2 en dev, 0 en test, 0 en `test_ood` ; 1 conflit en dev (`SubClass-Of` `r1` conservé, `Compare-With` `r2` retiré des paires) et 1 en test (`SubTask-Of` `r1` conservé, `Used-For` `r2` retiré des paires). Aucune relation symétrique n'est annotée dans les deux sens. | Une paire candidate ne peut porter qu'un label. L'interim reste auditable. |
 | Gold de relations SciER | Les comptes bruts de l'audit sont 8743, 1132, 1626 et 582. Après dédoublonnage et résolution des conflits, le gold unique des paires est 8736, 1129, 1625 et 582. L'évaluation RE compte uniquement ces relations présentes dans les paires : les identifiants écartés n'apparaissent pas dans `gold_relation_id`. | L'évaluation RE compte les relations uniques présentes dans les paires. |
 | Plafond de rappel RE SciER | Si un système retrouvait toutes les relations brutes, le rappel strict serait plafonné par le gold des paires : `8736/8743` en train, `1129/1132` en dev, `1625/1626` en test, `582/582` en `test_ood`. En dev et en test, la relation écartée du conflit de labels est absente du gold d'évaluation. | Le rapport doit citer ces plafonds mesurés, comme pour le plafond NER. |
+
+## Phase 8 - GROBID et parseur TEI
+
+| Sujet | Décision | Justification |
+|---|---|---|
+| Image GROBID | `configs/ingestion.yaml` fixe `grobid_image: grobid/grobid:0.9.1-crf`. Les scripts lisent cette clé. | Le tag `0.9.1-full-cpu` du plan est absent de Docker Hub. L'image complète dépasse l'espace disque disponible. L'extraction CRF est un peu moins précise pour les en-têtes et les références. |
+| Taille maximale de PDF | `max_pdf_bytes: 20971520` (20 Mo). | Valeur de la spécification UI, configurable. |
+| TEI et PDF | PDF, TEI et sorties d'ingestion restent sous `data/`, hors dépôt. Aucune fixture TEI issue des PDF d'essai n'est versionnée sans confirmation de licence. | La licence de chaque article d'essai n'est pas confirmée. |
+| OpenAlex | Aucun appel OpenAlex ni résolution d'entités dans cette phase. | Ces étapes appartiennent à la phase 9. |
+| Tokenizer d'inférence | spaCy `en_core_web_sm` découpe le texte GROBID sans le reconstruire. | L'écart avec le tokenizer des corpus d'entraînement est accepté et documenté. |

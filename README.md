@@ -64,6 +64,21 @@ python -m rke.cli evaluate
 python -m rke.cli ingest-pdf
 ```
 
+GROBID tourne dans Docker. L'image est lue dans `configs/ingestion.yaml`. Sous Windows :
+
+```powershell
+powershell -File scripts/run_grobid.ps1
+python -m rke.cli ingest-pdf --pdf-dir data/pdfs_local
+```
+
+Sous Linux :
+
+```bash
+bash scripts/run_grobid.sh
+python -m rke.cli ingest-pdf --pdf-dir data/pdfs_local
+```
+
+
 ## Évaluation commune
 
 La commande commune évalue des fichiers de prédiction sans entraîner de modèle :
