@@ -130,6 +130,14 @@ def _prepare_scierc_graph() -> int:
     return 0
 
 
+def _train_baseline(kind: str) -> int:
+    from rke.baselines.train import train_crf, train_re
+    config = _read_config(PROJECT_ROOT / "configs" / "models" / "baselines.json")
+    result = train_crf(PROJECT_ROOT, config) if kind == "crf" else train_re(PROJECT_ROOT, config)
+    print(json.dumps({"best": result["best"], "artifact": str(result["artifact"].relative_to(PROJECT_ROOT))}, ensure_ascii=False))
+    return 0
+
+
 def _evaluate(args: argparse.Namespace) -> int:
     from rke.evaluation.io import read_jsonl
     from rke.evaluation.ner import evaluate_ner_records
@@ -248,6 +256,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.stage == "relations":
             return _prepare_scierc_relations()
         return _prepare_scierc_graph()
+    if args.command == "train-crf":
+        return _train_baseline("crf")
+    if args.command == "train-re":
+        return _train_baseline("re")
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
 
 
