@@ -11,7 +11,10 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from rke.evaluation.io import write_jsonl
+from rapidfuzz import fuzz
+
 from rke.ingestion.filtering import filter_for_graph, orientation_conflicts
+from rke.ingestion.names import is_garbled_text
 from rke.ingestion.package import local_org_id, local_person_id, write_document_package
 from rke.ingestion.resolution import load_aliases, resolve_mentions
 from rke.ingestion.resolve import resolve_document_sync
@@ -88,9 +91,41 @@ def enrich_document(
     filtered = filter_for_graph(
         entities, relations, type_map=type_map, relation_map=relation_map, min_score=min_score
     )
+    sentences = ingest_result.get("sentences") or _read_jsonl(interim / "sentences.jsonl")
+    sentence_by_id = {row["sentence_id"]: row for row in sentences}
+    garbled_entities = []
+    graph_entities_src = []
+    for entity in filtered["entities"]:
+        sentence = sentence_by_id.get(entity["sentence_id"]) or {}
+        tokens = sentence.get("tokens") or []
+        start, end = entity.get("token_start"), entity.get("token_end")
+        mention_tokens = None
+        if isinstance(start, int) and isinstance(end, int) and tokens and 0 <= start < end <= len(tokens):
+            mention_tokens = tokens[start:end]
+        garbled = is_garbled_text(
+            entity["text"],
+            mention_tokens,
+            single_char_ratio=float(config.get("garbled_single_char_ratio", 0.60)),
+            min_tokens=int(config.get("garbled_min_tokens", 4)),
+            min_word_letters=int(config.get("garbled_min_word_letters", 3)),
+        )
+        flagged = {**entity, "quality_flags": ["garbled_text"] if garbled else []}
+        if garbled:
+            garbled_entities.append(flagged)
+        else:
+            graph_entities_src.append(flagged)
+    garbled_ids = {entity["entity_id"] for entity in garbled_entities}
+    graph_relations_src = [
+        relation
+        for relation in filtered["relations"]
+        if relation["head_entity_id"] not in garbled_ids and relation["tail_entity_id"] not in garbled_ids
+    ]
     write_jsonl(interim / "entities_filtered.jsonl", filtered["entities"])
     write_jsonl(interim / "relations_filtered.jsonl", filtered["relations"])
-    conflicts = orientation_conflicts(filtered["relations"])
+    write_jsonl(interim / "entities_garbled.jsonl", garbled_entities)
+    labels = json.loads((project / "configs" / "datasets" / "scierc_labels.json").read_text(encoding="utf-8"))
+    symmetric = set(labels["symmetric_relation_labels"])
+    conflicts = orientation_conflicts(filtered["relations"], symmetric_labels=symmetric)
     (interim / "orientation_conflicts.json").write_text(
         json.dumps(conflicts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -104,7 +139,7 @@ def enrich_document(
             "text": entity["text"],
             "graph_type": entity["graph_type"],
         }
-        for entity in filtered["entities"]
+        for entity in graph_entities_src
     ]
     resolved = resolve_mentions(
         mentions,
@@ -117,7 +152,6 @@ def enrich_document(
         json.dumps(resolved["possible_matches"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
-    sentences = ingest_result.get("sentences") or _read_jsonl(interim / "sentences.jsonl")
     provenance = {
         row["example_id"].rsplit("/", 1)[-1]: row
         for row in _read_jsonl(interim / "sentence_provenance.jsonl")
@@ -167,7 +201,8 @@ def enrich_document(
         )
     graph_entities = []
     mentions_edges = []
-    for entity in filtered["entities"]:
+    for entity in graph_entities_src:
+        entity_flags = list(flags) + list(entity.get("quality_flags") or [])
         graph_entities.append(
             {
                 "schema_version": "1.0",
@@ -188,7 +223,7 @@ def enrich_document(
                 "model_version": entity["model_version"],
                 "is_gold": False,
                 "score": entity["score"],
-                "quality_flags": flags,
+                "quality_flags": entity_flags,
                 "selection_method": selection_method,
             }
         )
@@ -202,11 +237,9 @@ def enrich_document(
                 "page": page_by_sentence.get(entity["sentence_id"]),
             }
         )
-    labels = json.loads((project / "configs" / "datasets" / "scierc_labels.json").read_text(encoding="utf-8"))
-    symmetric = set(labels["symmetric_relation_labels"])
     sentence_text = {row["sentence_id"]: row["text"] for row in sentences}
     graph_relations = []
-    for relation in filtered["relations"]:
+    for relation in graph_relations_src:
         sentence_id = relation["relation_id"].split("/")[3].split("#", 1)[0]
         graph_relations.append(
             {
@@ -329,6 +362,7 @@ def enrich_document(
         "document": document,
         "resolution": resolution,
         "filtered": filtered,
+        "garbled_entities": garbled_entities,
         "conflicts": conflicts,
         "resolved": resolved,
         "package_dir": str(package_dir),
@@ -338,11 +372,15 @@ def enrich_document(
 
 def write_resolution_sample(project: Path, config: dict[str, Any]) -> Path:
     mentions = []
-    possible = []
+    garbled_ids: set[str] = set()
     interim_root = project / "data" / "interim" / "ingestion"
     for directory in sorted(path for path in interim_root.iterdir() if path.is_dir()):
         mentions.extend(_read_jsonl(directory / "resolved_mentions.jsonl"))
+        garbled_ids.update(row["entity_id"] for row in _read_jsonl(directory / "entities_garbled.jsonl"))
+    mentions = [item for item in mentions if item["entity_id"] not in garbled_ids]
     aliases = load_aliases(project / "configs" / "resolution" / "aliases_v1.json")
+    threshold = float(config.get("resolution_similarity_threshold", 90))
+    close_min = float(config.get("resolution_close_similarity_min", 80))
     global_resolved = resolve_mentions(
         [
             {
@@ -355,52 +393,91 @@ def write_resolution_sample(project: Path, config: dict[str, Any]) -> Path:
             for item in mentions
         ],
         aliases=aliases,
-        similarity_threshold=float(config.get("resolution_similarity_threshold", 90)),
+        similarity_threshold=threshold,
     )
-    possible = global_resolved["possible_matches"]
+    mentions = global_resolved["mentions"]
     (interim_root / "possible_matches.json").write_text(
-        json.dumps(possible, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        json.dumps(global_resolved["possible_matches"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     by_canonical: dict[str, list[dict[str, Any]]] = {}
     for mention in mentions:
         by_canonical.setdefault(mention["canonical_id"], []).append(mention)
-    merged_pairs = []
+
+    stratum_a = []
+    stratum_b = []
     for group in by_canonical.values():
         if len(group) < 2:
             continue
         ordered = sorted(group, key=lambda item: item["entity_id"])
         for index, left in enumerate(ordered):
             for right in ordered[index + 1 :]:
-                merged_pairs.append((left, right, "merged"))
-    close_pairs = []
-    mention_by_id = {item["entity_id"]: item for item in mentions}
-    clusters = {}
-    for mention in mentions:
-        clusters.setdefault(mention["canonical_id"], mention)
-    for match in possible:
-        left_group = by_canonical.get(match["left_canonical_id"]) or []
-        right_group = by_canonical.get(match["right_canonical_id"]) or []
-        if left_group and right_group:
-            close_pairs.append((left_group[0], right_group[0], "possible_match"))
-    if len(close_pairs) < 40:
-        items = list(mentions)
-        for index, left in enumerate(items):
-            for right in items[index + 1 :]:
-                if left["canonical_id"] == right["canonical_id"]:
-                    continue
-                if left["graph_type"] != right["graph_type"]:
-                    continue
-                if left["normalized_name"][:4] == right["normalized_name"][:4]:
-                    close_pairs.append((left, right, "unmerged_close"))
+                if left["text"] == right["text"]:
+                    stratum_a.append((left, right, "merged", "A"))
+                else:
+                    stratum_b.append((left, right, "merged", "B"))
+
+    possible_pairs = {
+        (item["left_canonical_id"], item["right_canonical_id"])
+        for item in global_resolved["possible_matches"]
+    }
+    possible_pairs |= {(right, left) for left, right in possible_pairs}
+    stratum_c = []
+    stratum_d = []
+    items = sorted(mentions, key=lambda item: item["entity_id"])
+    for index, left in enumerate(items):
+        for right in items[index + 1 :]:
+            if left["graph_type"] != right["graph_type"]:
+                continue
+            if left["canonical_id"] == right["canonical_id"]:
+                continue
+            score = float(fuzz.ratio(left["normalized_name"], right["normalized_name"]))
+            is_possible = (left["canonical_id"], right["canonical_id"]) in possible_pairs
+            if is_possible or (close_min <= score < threshold):
+                decision = "possible_match" if is_possible else "unmerged_close"
+                stratum_c.append((left, right, decision, "C"))
+            else:
+                stratum_d.append((left, right, "unmerged", "D"))
+
     seed = int(config.get("resolution_sample_seed", 11))
     size = int(config.get("resolution_sample_size", 80))
+    targets = {"A": 10, "B": 30, "C": 25}
     rng = random.Random(seed)
-    rng.shuffle(merged_pairs)
-    rng.shuffle(close_pairs)
-    half = size // 2
-    chosen = merged_pairs[:half] + close_pairs[: size - half]
+    pools = {"A": list(stratum_a), "B": list(stratum_b), "C": list(stratum_c), "D": list(stratum_d)}
+    for pool in pools.values():
+        rng.shuffle(pool)
+    chosen = []
+    shortfalls = {}
+    for name, target in targets.items():
+        take = pools[name][:target]
+        chosen.extend(take)
+        if len(take) < target:
+            shortfalls[name] = {"requested": target, "available": len(pools[name]), "taken": len(take)}
+    remaining = size - len(chosen)
+    chosen.extend(pools["D"][:remaining])
     if len(chosen) < size:
-        chosen = (merged_pairs + close_pairs)[:size]
+        leftover = pools["A"][targets["A"] :] + pools["B"][targets["B"] :] + pools["C"][targets["C"] :]
+        rng.shuffle(leftover)
+        chosen.extend(leftover[: size - len(chosen)])
+
+    populations = {
+        "A": len(stratum_a),
+        "B": len(stratum_b),
+        "C": len(stratum_c),
+        "D": len(stratum_d),
+        "sample_counts": {
+            "A": sum(1 for item in chosen if item[3] == "A"),
+            "B": sum(1 for item in chosen if item[3] == "B"),
+            "C": sum(1 for item in chosen if item[3] == "C"),
+            "D": sum(1 for item in chosen if item[3] == "D"),
+        },
+        "shortfalls": shortfalls,
+        "seed": seed,
+        "excluded_garbled_mentions": len(garbled_ids),
+    }
+    (interim_root / "resolution_sample_strata.json").write_text(
+        json.dumps(populations, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
     output = interim_root / "resolution_sample.csv"
     with output.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(
@@ -413,12 +490,13 @@ def write_resolution_sample(project: Path, config: dict[str, Any]) -> Path:
                 "type_2",
                 "document_1",
                 "document_2",
+                "strate",
                 "system_decision",
                 "label",
             ],
         )
         writer.writeheader()
-        for index, (left, right, decision) in enumerate(chosen, 1):
+        for index, (left, right, decision, strate) in enumerate(chosen, 1):
             writer.writerow(
                 {
                     "pair_id": f"pair-{index:03d}",
@@ -428,6 +506,7 @@ def write_resolution_sample(project: Path, config: dict[str, Any]) -> Path:
                     "type_2": right["graph_type"],
                     "document_1": left["doc_id"],
                     "document_2": right["doc_id"],
+                    "strate": strate,
                     "system_decision": decision,
                     "label": "",
                 }

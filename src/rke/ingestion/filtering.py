@@ -56,14 +56,26 @@ def filter_for_graph(
     }
 
 
-def orientation_conflicts(relations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def orientation_conflicts(
+    relations: list[dict[str, Any]],
+    *,
+    symmetric_labels: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    symmetric = symmetric_labels or {"COMPARE", "CONJUNCTION"}
     by_pair: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for relation in relations:
         key = tuple(sorted((relation["head_entity_id"], relation["tail_entity_id"])))
         by_pair.setdefault(key, []).append(relation)
     conflicts = []
     for pair, rows in by_pair.items():
+        labels = {row.get("original_label") or row.get("label") for row in rows}
         directions = {(row["head_entity_id"], row["tail_entity_id"]) for row in rows}
-        if len(directions) > 1:
-            conflicts.append({"pair": list(pair), "relations": rows})
+        category = None
+        if len(labels) > 1:
+            category = "c_different_labels"
+        elif len(directions) > 1:
+            label = next(iter(labels))
+            category = "a_symmetric_both_directions" if label in symmetric else "b_oriented_both_directions"
+        if category:
+            conflicts.append({"pair": list(pair), "category": category, "relations": rows})
     return conflicts

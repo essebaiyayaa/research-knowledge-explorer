@@ -21,3 +21,7 @@ openalex_requests_per_second: 10
 resolution_similarity_threshold: 90
 resolution_sample_seed: 11
 resolution_sample_size: 80
+resolution_close_similarity_min: 80
+garbled_single_char_ratio: 0.60
+garbled_min_tokens: 4
+garbled_min_word_letters: 3
