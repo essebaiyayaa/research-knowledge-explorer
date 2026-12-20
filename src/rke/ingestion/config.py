@@ -14,6 +14,8 @@ def _parse_scalar(value: str) -> Any:
         return False
     if text in {"null", "None", ""}:
         return None
+    if "," in text:
+        return [part.strip() for part in text.split(",") if part.strip()]
     try:
         if "." in text:
             return float(text)
@@ -42,6 +44,9 @@ def load_ingestion_config(path: Path) -> dict[str, Any]:
         "retry_backoff_seconds",
         "max_pdf_bytes",
         "section_mode",
+        "min_selected_sentences",
+        "key_section_keywords",
+        "key_section_exclude",
     )
     missing = [key for key in required if key not in payload]
     if missing:

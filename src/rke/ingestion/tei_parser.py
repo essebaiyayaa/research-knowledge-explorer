@@ -10,11 +10,35 @@ from langdetect import DetectorFactory, detect_langs
 from langdetect.lang_detect_exception import LangDetectException
 
 from rke.ids import safe_record_component
+from rke.ingestion.metadata import is_excluded_section, nfkc, parse_arxiv_id
 
 
 TEI_NS = {"tei": "http://www.tei-c.org/ns/1.0"}
 DetectorFactory.seed = 0
-KEY_SECTION_PATTERN = re.compile(r"method|experiment|evaluation", re.IGNORECASE)
+DEFAULT_KEY_KEYWORDS = [
+    "method",
+    "model",
+    "approach",
+    "experiment",
+    "evaluation",
+    "result",
+    "dataset",
+    "data",
+    "implementation",
+    "analysis",
+    "discussion",
+]
+DEFAULT_KEY_EXCLUDE = [
+    "related work",
+    "reference",
+    "references",
+    "bibliography",
+    "acknowledgment",
+    "acknowledgement",
+    "acknowledgments",
+    "acknowledgements",
+    "appendix",
+]
 
 
 def _local(tag: str) -> str:
@@ -73,7 +97,13 @@ def _reference(bibl: ElementTree.Element) -> dict[str, Any]:
     note = bibl.find("tei:note[@type='raw_reference']", TEI_NS)
     if note is not None:
         raw = _text(note) or None
-    return {"openalex_id": None, "doi": doi, "title": title or raw}
+    display = nfkc(title or raw)
+    return {
+        "openalex_id": None,
+        "doi": doi,
+        "title": display,
+        "title_raw": title or raw,
+    }
 
 
 class TeiParser:
@@ -82,28 +112,40 @@ class TeiParser:
     def parse(self, tei: str) -> dict[str, Any]:
         root = ElementTree.fromstring(tei)
         header = root.find("tei:teiHeader", TEI_NS)
-        title = _text(root.find(".//tei:titleStmt/tei:title", TEI_NS)) or None
+        title_raw = _text(root.find(".//tei:titleStmt/tei:title", TEI_NS)) or None
+        title = nfkc(title_raw)
         doi = None
-        arxiv_id = None
+        arxiv_raw = None
         idno_root = header if header is not None else root
         for idno in idno_root.findall(".//tei:idno", TEI_NS):
             kind = (idno.get("type") or "").lower()
             value = _text(idno)
             if kind == "doi" and value and doi is None:
                 doi = value
-            if kind in {"arxiv", "arxiv preprint"} and value and arxiv_id is None:
-                arxiv_id = value
+            if kind in {"arxiv", "arxiv preprint"} and value and arxiv_raw is None:
+                arxiv_raw = value
+        arxiv = parse_arxiv_id(arxiv_raw)
         authors = []
         author_root = header if header is not None else root
         for author in author_root.findall(".//tei:sourceDesc//tei:author", TEI_NS):
-            name = _author_name(author)
-            if name:
+            name_raw = _author_name(author)
+            if name_raw:
+                institutions = []
+                for item in _institutions(author):
+                    institutions.append(
+                        {
+                            "name": nfkc(item["name"]),
+                            "name_raw": item["name"],
+                            "openalex_id": None,
+                        }
+                    )
                 authors.append(
                     {
-                        "name": name,
+                        "name": nfkc(name_raw),
+                        "name_raw": name_raw,
                         "openalex_id": None,
                         "orcid": None,
-                        "institutions": _institutions(author),
+                        "institutions": institutions,
                     }
                 )
         abstract_node = root.find(".//tei:profileDesc/tei:abstract", TEI_NS)
@@ -113,10 +155,15 @@ class TeiParser:
         references = [_reference(bibl) for bibl in root.findall(".//tei:listBibl/tei:biblStruct", TEI_NS)]
         language = self._language(abstract or " ".join(item["text"] for item in sentences[:8]))
         has_text = bool(abstract) or bool(sentences)
+        figure_sentences = self._figure_or_table_sentences(root)
         return {
             "title": title,
+            "title_raw": title_raw,
             "doi": doi,
-            "arxiv_id": arxiv_id,
+            "arxiv_id": arxiv["arxiv_id"],
+            "arxiv_version": arxiv["arxiv_version"],
+            "arxiv_category": arxiv["arxiv_category"],
+            "arxiv_id_raw": arxiv["arxiv_id_raw"],
             "authors": authors,
             "abstract": abstract,
             "sections": sections,
@@ -125,27 +172,107 @@ class TeiParser:
             "language": language,
             "has_text": has_text,
             "scanned_suspected": not has_text,
+            "figure_or_table_sentences": figure_sentences,
         }
 
-    def select_sections(self, sections: list[dict[str, Any]], mode: str) -> list[dict[str, Any]]:
+    def select_sections(
+        self,
+        sections: list[dict[str, Any]],
+        mode: str,
+        *,
+        keywords: list[str] | None = None,
+        exclude: list[str] | None = None,
+        min_selected_sentences: int = 20,
+        abstract: str | None = None,
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        keywords = keywords or DEFAULT_KEY_KEYWORDS
+        exclude = exclude or DEFAULT_KEY_EXCLUDE
         selected = []
         for section in sections:
-            include, reason = self._decision(section, mode)
+            include, reason = self._decision(section, mode, keywords, exclude)
             selected.append({**section, "included": include, "reason": reason})
-        return selected
+        selected_count = sum(len(section["sentences"]) for section in selected if section["included"])
+        fallback = False
+        fallback_reason = None
+        applied = mode
+        if mode == "key_sections" and (not (abstract or "").strip() or selected_count < min_selected_sentences):
+            fallback = True
+            fallback_reason = (
+                "abstract_empty" if not (abstract or "").strip() else "below_min_selected_sentences"
+            )
+            applied = "full_text"
+            selected = []
+            for section in sections:
+                include, reason = self._decision(section, "full_text", keywords, exclude)
+                if include:
+                    reason = f"selection_fallback:{fallback_reason}"
+                selected.append({**section, "included": include, "reason": reason})
+        return selected, {
+            "selection_fallback": fallback,
+            "selection_fallback_reason": fallback_reason,
+            "section_mode_applied": applied,
+            "n_sentences_selected": sum(len(section["sentences"]) for section in selected if section["included"]),
+        }
 
-    def _decision(self, section: dict[str, Any], mode: str) -> tuple[bool, str]:
+    def _decision(
+        self,
+        section: dict[str, Any],
+        mode: str,
+        keywords: list[str],
+        exclude: list[str],
+    ) -> tuple[bool, str]:
         kind = section["kind"]
         title = section["title"] or ""
-        if mode == "full_text":
-            return True, "full_text retient toutes les sections"
         if kind == "abstract":
             return True, "abstract toujours retenu"
+        if is_excluded_section(title, exclude) or self._is_reference_section(title):
+            return False, "section exclue related work/references/acknowledgments/appendix"
+        if mode == "full_text":
+            return True, "full_text retient la section hors references"
         if mode == "abstract_only":
             return False, "abstract_only exclut les sections hors abstract"
-        if KEY_SECTION_PATTERN.search(title):
-            return True, "key_sections retient un titre method/experiment/evaluation"
-        return False, "key_sections exclut un titre hors method/experiment/evaluation"
+        lowered = title.lower()
+        matched = [keyword for keyword in keywords if keyword.lower() in lowered]
+        if matched:
+            return True, f"key_sections retient un titre contenant {matched[0]}"
+        return False, "key_sections exclut un titre hors mots-cles"
+
+    @staticmethod
+    def _is_reference_section(title: str) -> bool:
+        lowered = title.lower()
+        return bool(re.search(r"\breferences?\b|\bbibliography\b", lowered))
+
+    def _figure_or_table_sentences(self, root: ElementTree.Element) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        for node in root.iter():
+            if _local(node.tag) not in {"figure", "table"}:
+                continue
+            head = _text(node.find("tei:head", TEI_NS)) or _text(node.find("tei:figDesc", TEI_NS)) or _local(node.tag)
+            sources = [child for child in node.iter() if _local(child.tag) == "s"]
+            if not sources:
+                text = _text(node)
+                if text:
+                    found.append(
+                        {
+                            "text": text,
+                            "section": head,
+                            "page": _page_from_coords(node.get("coords")),
+                            "kind": _local(node.tag),
+                        }
+                    )
+                continue
+            for source in sources:
+                text = _text(source)
+                if text:
+                    found.append(
+                        {
+                            "text": text,
+                            "section": head,
+                            "page": _page_from_coords(source.get("coords") or node.get("coords")),
+                            "kind": _local(node.tag),
+                        }
+                    )
+        return found
 
     def _sections(
         self, root: ElementTree.Element, abstract_node: ElementTree.Element | None

@@ -10,10 +10,13 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
+from rke.baselines.candidates import candidate_pairs_from_entities
 from rke.evaluation.io import sha256, write_jsonl
+from rke.ids import build_relation_id
 from rke.inference.predictors import NerPredictor, RelationPredictor
 from rke.ingestion.defaults import load_scierc_baselines
 from rke.ingestion.grobid import GrobidClient, GrobidError
+from rke.ingestion.metadata import quality_flags
 from rke.ingestion.tei_parser import TeiParser, sentence_identifier
 from rke.ingestion.tokenize import sentence_record
 
@@ -31,6 +34,33 @@ def _write_status(path: Path, record: dict[str, Any]) -> None:
     rows = [row for row in rows if row.get("document_id") != record["document_id"]]
     rows.append(record)
     write_jsonl(path, rows)
+    history = path.with_name("status_history.jsonl")
+    with history.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def _schema_authors(authors: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    cleaned = []
+    for author in authors:
+        cleaned.append(
+            {
+                "name": author["name"],
+                "openalex_id": author.get("openalex_id"),
+                "orcid": author.get("orcid"),
+                "institutions": [
+                    {"name": item["name"], "openalex_id": item.get("openalex_id")}
+                    for item in author.get("institutions") or []
+                ],
+            }
+        )
+    return cleaned
+
+
+def _schema_citations(references: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {"openalex_id": item.get("openalex_id"), "doi": item.get("doi"), "title": item.get("title")}
+        for item in references
+    ]
 
 
 def ingest_pdf(
@@ -119,8 +149,16 @@ def ingest_pdf(
         result["parsed"] = parsed
         return result
 
-    selected = parser.select_sections(parsed["sections"], str(config["section_mode"]))
+    selected, selection_meta = parser.select_sections(
+        parsed["sections"],
+        str(config["section_mode"]),
+        keywords=list(config.get("key_section_keywords") or []),
+        exclude=list(config.get("key_section_exclude") or []),
+        min_selected_sentences=int(config.get("min_selected_sentences", 20)),
+        abstract=parsed.get("abstract"),
+    )
     sentences: list[dict[str, Any]] = []
+    sentence_provenance: list[dict[str, Any]] = []
     seen: set[str] = set()
     section_trace = []
     for section in selected:
@@ -153,7 +191,25 @@ def ingest_pdf(
                 continue
             seen.add(example_id)
             sentences.append(record)
+            sentence_provenance.append(
+                {
+                    "example_id": example_id,
+                    "pdf_sha256": digest,
+                    "grobid_version": grobid_version,
+                    "section": section["title"],
+                    "page": item["page"],
+                    "selection_fallback": selection_meta["selection_fallback"],
+                    "selection_reason": section["reason"],
+                }
+            )
 
+    flags = quality_flags(
+        abstract=parsed.get("abstract"),
+        references=parsed["references"],
+        sections=parsed["sections"],
+        sentences=parsed["sentences"],
+        few_references_max=int(config.get("few_references_max", 10)),
+    )
     document = {
         "schema_version": "1.0",
         "document_id": doc_id,
@@ -172,8 +228,8 @@ def ingest_pdf(
             for key, value in (("title", parsed["title"]), ("doi", parsed["doi"]), ("arxiv_id", parsed["arxiv_id"]))
             if value
         },
-        "authors": parsed["authors"],
-        "citations": parsed["references"],
+        "authors": _schema_authors(parsed["authors"]),
+        "citations": _schema_citations(parsed["references"]),
     }
     doc_validator = _validator(project, "document_record")
     sent_validator = _validator(project, "sentence_record")
@@ -188,6 +244,7 @@ def ingest_pdf(
     document_dir.mkdir(parents=True, exist_ok=True)
     (document_dir / "document.json").write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     write_jsonl(document_dir / "sentences.jsonl", sentences)
+    write_jsonl(document_dir / "sentence_provenance.jsonl", sentence_provenance)
     (document_dir / "sections.json").write_text(json.dumps(section_trace, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     provenance = {
         "pdf_sha256": digest,
@@ -195,8 +252,30 @@ def ingest_pdf(
         "tei_path": str(processed["tei_path"]),
         "from_cache": processed["from_cache"],
         "section_mode": config["section_mode"],
+        "section_mode_applied": selection_meta["section_mode_applied"],
+        "selection_fallback": selection_meta["selection_fallback"],
+        "selection_fallback_reason": selection_meta["selection_fallback_reason"],
     }
     (document_dir / "provenance.json").write_text(json.dumps(provenance, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    metadata = {
+        "title_raw": parsed.get("title_raw"),
+        "arxiv_id": parsed.get("arxiv_id"),
+        "arxiv_version": parsed.get("arxiv_version"),
+        "arxiv_category": parsed.get("arxiv_category"),
+        "arxiv_id_raw": parsed.get("arxiv_id_raw"),
+        "doi": parsed.get("doi"),
+        "authors_raw": [
+            {"name_raw": author.get("name_raw"), "name": author.get("name")}
+            for author in parsed["authors"]
+        ],
+        "citations_raw": [
+            {"title_raw": item.get("title_raw"), "title": item.get("title"), "doi": item.get("doi")}
+            for item in parsed["references"]
+        ],
+        "quality_flags": flags,
+        "figure_or_table_sentences": parsed.get("figure_or_table_sentences") or [],
+    }
+    (document_dir / "metadata.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     entities: list[dict[str, Any]] = []
     predicted_relations: list[dict[str, Any]] = []
@@ -211,15 +290,61 @@ def ingest_pdf(
         for entity in entities:
             by_sentence.setdefault((entity["doc_id"], entity["sentence_id"]), []).append(entity)
         min_score = float(config.get("relation_min_score", 0.5))
+        page_by_sentence = {(row["doc_id"], row["sentence_id"]): row.get("page") for row in sentences}
+        below_threshold: list[dict[str, Any]] = []
         for sentence in sentences:
-            predicted = relation_predictor.predict(
-                sentence, by_sentence.get((sentence["doc_id"], sentence["sentence_id"]), [])
-            )
-            predicted_relations.extend(row for row in predicted if float(row["score"]) >= min_score)
+            sentence_entities = by_sentence.get((sentence["doc_id"], sentence["sentence_id"]), [])
+            predicted = relation_predictor.predict(sentence, sentence_entities)
+            for row in predicted:
+                row = {**row, "page": page_by_sentence.get((sentence["doc_id"], sentence["sentence_id"]))}
+                if float(row["score"]) >= min_score:
+                    predicted_relations.append(row)
+            if hasattr(relation_predictor, "pair_scores"):
+                pairs = candidate_pairs_from_entities(sentence, sentence_entities)
+                scored = relation_predictor.pair_scores(pairs)
+                by_pair = {pair["pair_id"]: pair for pair in pairs}
+                below_index = 0
+                for row in scored:
+                    if row["label"] == "no_relation" or float(row["score"]) >= min_score:
+                        continue
+                    pair = by_pair[row["pair_id"]]
+                    below_threshold.append(
+                        {
+                            "schema_version": "1.0",
+                            "relation_id": build_relation_id(
+                                sentence["corpus"],
+                                sentence["split"],
+                                sentence["doc_id"],
+                                sentence["sentence_id"],
+                                below_index,
+                            ),
+                            "head_entity_id": pair["head"]["entity_id"],
+                            "tail_entity_id": pair["tail"]["entity_id"],
+                            "label": row["label"],
+                            "score": row["score"],
+                            "evidence_sentence": sentence["text"],
+                            "page": sentence.get("page"),
+                            "model_name": row["model_name"],
+                            "model_version": row["model_version"],
+                            "is_gold": False,
+                        }
+                    )
+                    below_index += 1
         if len(entities) < 3:
             print("Few scientific entities found")
+        entity_validator = _validator(project, "entity_record")
+        relation_validator = _validator(project, "relation_record")
+        for entity in entities:
+            errors = list(entity_validator.iter_errors(entity))
+            if errors:
+                return fail("failed", f"entity_record invalide : {errors[0].message}")
+        for relation in predicted_relations:
+            errors = list(relation_validator.iter_errors(relation))
+            if errors:
+                return fail("failed", f"relation_record invalide : {errors[0].message}")
         write_jsonl(document_dir / "entities.jsonl", entities)
         write_jsonl(document_dir / "relations.jsonl", predicted_relations)
+        write_jsonl(document_dir / "relations_below_threshold.jsonl", below_threshold)
 
     state.update(
         {
@@ -231,7 +356,11 @@ def ingest_pdf(
             "n_references": len(parsed["references"]),
             "title": parsed["title"],
             "doi": parsed["doi"],
+            "arxiv_id": parsed["arxiv_id"],
             "authors": [author["name"] for author in parsed["authors"]],
+            "quality_flags": flags,
+            "selection_fallback": selection_meta["selection_fallback"],
+            "selection_fallback_reason": selection_meta["selection_fallback_reason"],
             "elapsed_seconds": time.perf_counter() - started,
         }
     )
@@ -243,7 +372,9 @@ def ingest_pdf(
         "sections": section_trace,
         "entities": entities,
         "relations": predicted_relations,
+        "relations_below_threshold": below_threshold if run_models else [],
         "state": state,
         "provenance": provenance,
+        "metadata": metadata,
         "elapsed_seconds": state["elapsed_seconds"],
     }
