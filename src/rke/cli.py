@@ -53,10 +53,7 @@ def _audit_data(corpus: str) -> int:
     if corpus == "scier":
         from rke.data.audit import audit_scier_directory
 
-        candidates = list((PROJECT_ROOT / "data" / "raw" / "scier").glob("SciER-*/SciER/PLM"))
-        if len(candidates) != 1:
-            raise SystemExit("Le dossier PLM SciER brut est introuvable ou ambigu.")
-        report = audit_scier_directory(candidates[0])
+        report = audit_scier_directory(_scier_plm_directory())
     elif corpus == "scierc":
         from rke.data.audit import audit_scierc_directory
 
@@ -67,6 +64,59 @@ def _audit_data(corpus: str) -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(output.relative_to(PROJECT_ROOT))
+    return 0
+
+
+def _scier_plm_directory() -> Path:
+    candidates = list((PROJECT_ROOT / "data" / "raw" / "scier").glob("SciER-*/SciER/PLM"))
+    if len(candidates) != 1:
+        raise SystemExit("Le dossier PLM SciER brut est introuvable ou ambigu.")
+    return candidates[0]
+
+
+def _prepare_scier_canonical() -> int:
+    from rke.data.adapters import prepare_scier_canonical
+
+    config = _read_config(PROJECT_ROOT / "configs" / "models" / "baselines.json")
+    result = prepare_scier_canonical(
+        _scier_plm_directory(),
+        PROJECT_ROOT / "data" / "interim" / "scier",
+        int(config["seed"]),
+    )
+    audit_path = PROJECT_ROOT / "artifacts" / "data_audit_scier.json"
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    audit["canonical_preparation"] = result
+    audit_path.write_text(json.dumps(audit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(audit_path.relative_to(PROJECT_ROOT))
+    return 0
+
+
+def _prepare_scier_ner() -> int:
+    from rke.data.ner import prepare_scier_ner
+
+    config = _read_config(PROJECT_ROOT / "configs" / "models" / "baselines.json")
+    result = prepare_scier_ner(
+        PROJECT_ROOT / "data" / "interim" / "scier",
+        PROJECT_ROOT / "data" / "processed" / "scier" / "v1" / "ner",
+        PROJECT_ROOT,
+        int(config["seed"]),
+    )
+    print(json.dumps(result["manifest"]["verification"], ensure_ascii=False))
+    return 0
+
+
+def _prepare_scier_relations() -> int:
+    from rke.data.relations import prepare_scier_relations
+
+    config = _read_config(PROJECT_ROOT / "configs" / "models" / "baselines.json")
+    result = prepare_scier_relations(
+        PROJECT_ROOT / "data" / "interim" / "scier",
+        PROJECT_ROOT / "data" / "processed" / "scier" / "v1" / "ner",
+        PROJECT_ROOT / "data" / "processed" / "scier" / "v1" / "relations",
+        PROJECT_ROOT,
+        int(config["seed"]),
+    )
+    print(json.dumps(result["manifest"]["verification"], ensure_ascii=False))
     return 0
 
 
@@ -220,7 +270,9 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
     prepare_scierc = subparsers.add_parser("prepare-scierc")
     prepare_scierc.add_argument("--stage", choices=("canonical", "ner", "relations", "graph"), required=True)
-    for command in ("prepare-scier", "train-crf", "train-re", "ingest-pdf"):
+    prepare_scier = subparsers.add_parser("prepare-scier")
+    prepare_scier.add_argument("--stage", choices=("canonical", "ner", "relations"))
+    for command in ("train-crf", "train-re", "ingest-pdf"):
         subparsers.add_parser(command)
     audit = subparsers.add_parser("audit-data")
     audit.add_argument("--corpus", choices=("scier", "scierc"), required=True)
@@ -256,6 +308,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.stage == "relations":
             return _prepare_scierc_relations()
         return _prepare_scierc_graph()
+    if args.command == "prepare-scier":
+        stages = (args.stage,) if args.stage else ("canonical", "ner", "relations")
+        for stage in stages:
+            if stage == "canonical":
+                _prepare_scier_canonical()
+            elif stage == "ner":
+                _prepare_scier_ner()
+            else:
+                _prepare_scier_relations()
+        return 0
     if args.command == "train-crf":
         return _train_baseline("crf")
     if args.command == "train-re":

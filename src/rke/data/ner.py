@@ -11,7 +11,7 @@ from typing import Any, Iterable, Mapping
 
 from jsonschema import Draft202012Validator
 
-from rke.data.adapters import SCIERC_EXPECTED_COUNTS, select_flat_entities
+from rke.data.adapters import SCIERC_EXPECTED_COUNTS, SCIER_EXPECTED_COUNTS, SCIER_SPLITS, select_flat_entities
 from rke.ids import build_example_id
 from rke.data.validate import validate_entity_identity, validate_ner_example
 
@@ -192,11 +192,11 @@ def build_label_map(types: list[str]) -> dict[str, Any]:
 
 
 def validate_declared_entity_types(observed_types: set[str], declared_types: list[str]) -> None:
-    """Refuse un inventaire déclaré différent de celui observé dans SciERC."""
+    """Refuse un inventaire déclaré différent de celui observé dans le corpus."""
 
     if observed_types != set(declared_types):
         raise ValueError(
-            "Les types SciERC observés ne correspondent pas à l'inventaire déclaré : "
+            "Les types observés ne correspondent pas à l'inventaire déclaré : "
             f"observés={sorted(observed_types)}, déclarés={sorted(declared_types)}."
         )
 
@@ -301,6 +301,81 @@ def prepare_scierc_ner(interim_root: Path, output_root: Path, project_root: Path
         },
         "seed": seed,
         "command": "python -m rke.cli prepare-scierc --stage ner",
+        "code_version": _code_version(project_root),
+        "files": {path.name: {"sha256": _sha256(path), "size_bytes": path.stat().st_size} for path in files},
+        "verification": verification,
+    }
+    (output_root / "MANIFEST.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"manifest": manifest, "stats": stats_by_split}
+
+
+def prepare_scier_ner(interim_root: Path, output_root: Path, project_root: Path, seed: int) -> dict[str, Any]:
+    """Produit SciER NER v1. Aucun chevauchement : le BIO reprend toutes les entités."""
+
+    output_root.mkdir(parents=True, exist_ok=True)
+    stats_by_split: dict[str, Any] = {}
+    all_types: set[str] = set()
+    verification: dict[str, Any] = {}
+    schema = json.loads((project_root / "schemas" / "ner_example.json").read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    for split in SCIER_SPLITS:
+        expected = SCIER_EXPECTED_COUNTS[split]
+        source = interim_root / split
+        sentences = _read_jsonl(source / "sentences.jsonl")
+        entities = _read_jsonl(source / "entities.jsonl")
+        examples, dropped = build_ner_examples(sentences, entities)
+        for example in examples:
+            errors = list(validator.iter_errors(example))
+            if errors:
+                raise ValueError(f"{split}: ner_example ne valide pas : {errors[0].message}")
+            validate_ner_example(example)
+            decoded = bio_to_spans(example["bio_tags"])
+            projected = [
+                {"token_start": entity["token_start"], "token_end": entity["token_end"], "type": entity["type"]}
+                for entity in example["entities"]
+            ]
+            if decoded != projected:
+                raise ValueError(f"{split}: round-trip BIO invalide pour {example['example_id']}.")
+        for example in examples:
+            all_types.update(entity["type"] for entity in example["entities"])
+        kept_ids = {entity["entity_id"] for example in examples for entity in example["entities"]}
+        checks = {
+            "canonical_entities": len(entities),
+            "bio_entities": len(kept_ids),
+            "dropped_entities": len(dropped),
+            "ner_recall_ceiling": (len(kept_ids) / len(entities)) if entities else 0.0,
+        }
+        if checks["canonical_entities"] != expected["entities"]:
+            raise ValueError(f"{split}: entités canoniques={checks['canonical_entities']} au lieu de {expected['entities']}.")
+        if checks["dropped_entities"] or checks["bio_entities"] != checks["canonical_entities"]:
+            raise ValueError(f"{split}: le BIO SciER n'est pas complet : {checks}.")
+        if checks["ner_recall_ceiling"] != 1.0:
+            raise ValueError(f"{split}: plafond de rappel={checks['ner_recall_ceiling']} au lieu de 1.0.")
+        _write_jsonl(output_root / f"{split}.jsonl", examples)
+        _write_jsonl(output_root / f"dropped_entities_{split}.jsonl", dropped)
+        stats_by_split[split] = build_stats(examples)
+        verification[split] = checks
+
+    labels_config = json.loads(
+        (project_root / "configs" / "datasets" / "scier_labels.json").read_text(encoding="utf-8")
+    )
+    declared_types = labels_config["entity_types"]
+    validate_declared_entity_types(all_types, declared_types)
+    label_map = build_label_map(declared_types)
+    (output_root / "label_map.json").write_text(json.dumps(label_map, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output_root / "types.json").write_text(json.dumps(label_map["types"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output_root / "stats.json").write_text(json.dumps(stats_by_split, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    files = sorted(path for path in output_root.iterdir() if path.is_file() and path.name != "MANIFEST.json")
+    manifest = {
+        "version": "v1",
+        "schema_version": "1.0",
+        "overlap_policy": {
+            "name": "none",
+            "scope": "SciER n'a aucun chevauchement ; le BIO conserve toutes les entités canoniques",
+        },
+        "ner_recall_ceiling": 1.0,
+        "seed": seed,
+        "command": "python -m rke.cli prepare-scier --stage ner",
         "code_version": _code_version(project_root),
         "files": {path.name: {"sha256": _sha256(path), "size_bytes": path.stat().st_size} for path in files},
         "verification": verification,

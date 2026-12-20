@@ -16,6 +16,13 @@ SCIERC_EXPECTED_COUNTS = {
     "dev": {"documents": 50, "sentences": 275, "entities": 811, "relations": 455},
     "test": {"documents": 100, "sentences": 551, "entities": 1685, "relations": 974},
 }
+SCIER_EXPECTED_COUNTS = {
+    "train": {"documents": 80, "sentences": 5575, "entities": 18041, "relations": 8743},
+    "dev": {"documents": 10, "sentences": 713, "entities": 2234, "relations": 1132},
+    "test": {"documents": 10, "sentences": 854, "entities": 2948, "relations": 1626},
+    "test_ood": {"documents": 6, "sentences": 580, "entities": 1295, "relations": 582},
+}
+SCIER_SPLITS = ("train", "dev", "test", "test_ood")
 PRIORITY_BY_TYPE = {
     "Method": 0,
     "Task": 1,
@@ -195,6 +202,157 @@ class SciercAdapter:
         _write_jsonl(output_directory / "entities.jsonl", result["entities"])
         _write_jsonl(output_directory / "relations.jsonl", result["relations"])
         _write_jsonl(output_directory / "clusters.jsonl", result["clusters"])
+        (output_directory / "MANIFEST.json").write_text(
+            json.dumps(result["manifest"], ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+
+def scier_doc_id(source_doc_id: str) -> str:
+    """Conserve un identifiant simple, sinon applique `safe_source_id`."""
+
+    return safe_record_component(source_doc_id)
+
+
+class ScierAdapter:
+    """Convertit SciER PLM avec indices globaux inclusifs en records canoniques."""
+
+    corpus = "scier"
+
+    def adapt_documents(self, documents: Iterable[Mapping[str, Any]], split: str) -> dict[str, Any]:
+        if split not in SCIER_SPLITS:
+            raise ValueError(f"Split SciER inconnu : {split}.")
+        sentences_out: list[dict[str, Any]] = []
+        entities_out: list[dict[str, Any]] = []
+        relations_out: list[dict[str, Any]] = []
+        resolution = {"unresolved_relation_endpoints": 0, "ambiguous_relation_endpoints": 0}
+        documents_count = 0
+
+        for document in documents:
+            documents_count += 1
+            source_doc_id = str(document["doc_id"])
+            doc_id = scier_doc_id(source_doc_id)
+            sentence_lists = document["sentences"]
+            ner_lists = document["ner"]
+            relation_lists = document["relations"]
+            if not (len(sentence_lists) == len(ner_lists) == len(relation_lists)):
+                raise ValueError(f"{source_doc_id}: longueurs sentences/ner/relations incohérentes.")
+            sentence_offsets: list[int] = []
+            offset = 0
+            for tokens in sentence_lists:
+                sentence_offsets.append(offset)
+                offset += len(tokens)
+
+            span_to_entity_ids: dict[tuple[int, int, int], list[str]] = defaultdict(list)
+            for sentence_index, (tokens, raw_entities) in enumerate(zip(sentence_lists, ner_lists)):
+                sentence_id = str(sentence_index)
+                sentence_offset = sentence_offsets[sentence_index]
+                text, char_offsets = reconstructed_text_and_offsets(tokens)
+                sentences_out.append(
+                    {
+                        "schema_version": "1.0",
+                        "corpus": self.corpus,
+                        "split": split,
+                        "doc_id": doc_id,
+                        "source_doc_id": source_doc_id,
+                        "sentence_id": sentence_id,
+                        "tokens": tokens,
+                        "text": text,
+                        "token_char_offsets": char_offsets,
+                        "section": None,
+                        "page": None,
+                        "source": "SciER PLM",
+                        "sentence_token_offset": sentence_offset,
+                    }
+                )
+                for entity_index, raw_entity in enumerate(raw_entities):
+                    source_start, source_end_inclusive, label = raw_entity
+                    token_start = source_start - sentence_offset
+                    token_end = source_end_inclusive - sentence_offset + 1
+                    if not (0 <= token_start < token_end <= len(tokens)):
+                        raise ValueError(
+                            f"{source_doc_id}/{sentence_id}: span hors phrase {raw_entity}."
+                        )
+                    entity_id = build_entity_id(
+                        self.corpus, split, doc_id, sentence_id, entity_index
+                    )
+                    span_to_entity_ids[(sentence_index, source_start, source_end_inclusive)].append(entity_id)
+                    entities_out.append(
+                        {
+                            "schema_version": "1.0",
+                            "entity_id": entity_id,
+                            "canonical_id": None,
+                            "doc_id": doc_id,
+                            "source_doc_id": source_doc_id,
+                            "sentence_id": sentence_id,
+                            "text": " ".join(tokens[token_start:token_end]),
+                            "type": label,
+                            "token_start": token_start,
+                            "token_end": token_end,
+                            "source_token_start": source_start,
+                            "source_token_end_inclusive": source_end_inclusive,
+                            "sentence_token_offset": sentence_offset,
+                            "char_start": char_offsets[token_start][0],
+                            "char_end": char_offsets[token_end - 1][1],
+                            "score": None,
+                            "model_name": None,
+                            "model_version": None,
+                            "is_gold": True,
+                        }
+                    )
+
+            sentence_texts = {
+                str(index): sentences_out[-len(sentence_lists) + index]["text"]
+                for index in range(len(sentence_lists))
+            }
+            for sentence_index, raw_relations in enumerate(relation_lists):
+                sentence_id = str(sentence_index)
+                text = sentence_texts[sentence_id]
+                for relation_index, raw_relation in enumerate(raw_relations):
+                    head_start, head_end, tail_start, tail_end, label = raw_relation
+                    head_ids = span_to_entity_ids[(sentence_index, head_start, head_end)]
+                    tail_ids = span_to_entity_ids[(sentence_index, tail_start, tail_end)]
+                    if not head_ids or not tail_ids:
+                        resolution["unresolved_relation_endpoints"] += int(not head_ids) + int(not tail_ids)
+                        continue
+                    if len(head_ids) != 1 or len(tail_ids) != 1:
+                        resolution["ambiguous_relation_endpoints"] += int(len(head_ids) != 1) + int(len(tail_ids) != 1)
+                        continue
+                    relations_out.append(
+                        {
+                            "schema_version": "1.0",
+                            "relation_id": build_relation_id(
+                                self.corpus, split, doc_id, sentence_id, relation_index
+                            ),
+                            "head_entity_id": head_ids[0],
+                            "tail_entity_id": tail_ids[0],
+                            "label": label,
+                            "score": None,
+                            "evidence_sentence": text,
+                            "page": None,
+                            "model_name": None,
+                            "model_version": None,
+                            "is_gold": True,
+                        }
+                    )
+
+        return {
+            "sentences": sentences_out,
+            "entities": entities_out,
+            "relations": relations_out,
+            "manifest": {
+                "documents": documents_count,
+                "sentences": len(sentences_out),
+                "entities": len(entities_out),
+                "relations": len(relations_out),
+                **resolution,
+            },
+        }
+
+    def write_split(self, result: Mapping[str, Any], output_directory: Path) -> None:
+        _write_jsonl(output_directory / "sentences.jsonl", result["sentences"])
+        _write_jsonl(output_directory / "entities.jsonl", result["entities"])
+        _write_jsonl(output_directory / "relations.jsonl", result["relations"])
         (output_directory / "MANIFEST.json").write_text(
             json.dumps(result["manifest"], ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
@@ -442,4 +600,86 @@ def prepare_scierc_canonical(raw_directory: Path, interim_directory: Path, seed:
             for split, documents in documents_by_split.items()
         },
         "overlap_analysis_total": analyze_scierc_overlaps(all_documents),
+    }
+
+
+def _count_overlap_pairs(entities: Iterable[Mapping[str, Any]]) -> int:
+    by_sentence: dict[tuple[str, str], list[Mapping[str, Any]]] = defaultdict(list)
+    for entity in entities:
+        by_sentence[(entity["doc_id"], entity["sentence_id"])].append(entity)
+    overlaps = 0
+    for sentence_entities in by_sentence.values():
+        for index, first in enumerate(sentence_entities):
+            for second in sentence_entities[index + 1 :]:
+                if max(first["token_start"], second["token_start"]) < min(first["token_end"], second["token_end"]):
+                    overlaps += 1
+    return overlaps
+
+
+def prepare_scier_canonical(raw_directory: Path, interim_directory: Path, seed: int) -> dict[str, Any]:
+    """Produit les sorties canoniques SciER, `test_ood` séparé de `test`."""
+
+    adapter = ScierAdapter()
+    split_results: dict[str, Any] = {}
+    overlap_by_split: dict[str, int] = {}
+    for split, expected in SCIER_EXPECTED_COUNTS.items():
+        documents = _load_jsonl(raw_directory / f"{split}.jsonl")
+        result = adapter.adapt_documents(documents, split)
+        actual = result["manifest"]
+        for field, expected_value in expected.items():
+            if actual[field] != expected_value:
+                raise ValueError(f"{split}: {field}={actual[field]} au lieu de {expected_value}.")
+        if actual["unresolved_relation_endpoints"] or actual["ambiguous_relation_endpoints"]:
+            raise ValueError(f"{split}: résolution de relations non unique : {actual}.")
+        overlap_pairs = _count_overlap_pairs(result["entities"])
+        if overlap_pairs:
+            raise ValueError(f"{split}: {overlap_pairs} chevauchements d'entités ; le BIO SciER doit être complet.")
+        adapter.write_split(result, interim_directory / split)
+        split_results[split] = actual
+        overlap_by_split[split] = overlap_pairs
+
+    all_entities = [entity for split in split_results for entity in _load_jsonl(interim_directory / split / "entities.jsonl")]
+    sample = random.Random(seed).sample(all_entities, k=min(20, len(all_entities)))
+    sentence_lookup = {
+        (split, sentence["doc_id"], sentence["sentence_id"]): sentence
+        for split in split_results
+        for sentence in _load_jsonl(interim_directory / split / "sentences.jsonl")
+    }
+    sample_records = []
+    for entity in sample:
+        split = entity["entity_id"].split("/", 3)[1]
+        sentence = sentence_lookup[(split, entity["doc_id"], entity["sentence_id"])]
+        sample_records.append(
+            {
+                "entity_id": entity["entity_id"],
+                "source_doc_id": entity["source_doc_id"],
+                "text": entity["text"],
+                "type": entity["type"],
+                "phrase": sentence["text"],
+                "source_span_inclusive": [entity["source_token_start"], entity["source_token_end_inclusive"]],
+                "local_span_exclusive": [entity["token_start"], entity["token_end"]],
+            }
+        )
+    (interim_directory / "MANIFEST.json").write_text(
+        json.dumps(
+            {
+                "corpus": "scier",
+                "schema_version": "1.0",
+                "splits": list(SCIER_SPLITS),
+                "index_conversion": "global inclusive vers local [start, end)",
+                "canonical_counts": split_results,
+                "overlap_pairs_by_split": overlap_by_split,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return {
+        "seed": seed,
+        "canonical_counts": split_results,
+        "overlap_pairs_by_split": overlap_by_split,
+        "manual_sample": sample_records,
+        "ner_recall_ceiling": 1.0,
     }

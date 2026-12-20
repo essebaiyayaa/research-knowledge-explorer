@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Any, Iterable, Mapping
 
+from rke.evaluation.datasets import load_dataset_labels
 from rke.evaluation.io import id_split, stable_deduplicate
 
 
@@ -79,6 +80,14 @@ def evaluate_ner_records(
     predictions, duplicate_warnings = stable_deduplicate(prediction_rows, "example_id")
     errors: list[dict[str, Any]] = [*duplicate_warnings]
     gold_corpus_split = {(id_split(identifier)) for identifier in gold_by_id}
+    corpora = {corpus for corpus, _split in gold_corpus_split}
+    if len(corpora) != 1:
+        raise ValueError(f"Les fichiers gold NER mélangent plusieurs corpus : {sorted(corpora)}.")
+    declared_types = set(load_dataset_labels(next(iter(corpora)))["entity_types"])
+    for gold in gold_by_id.values():
+        for entity in gold["entities"]:
+            if entity["type"] not in declared_types:
+                raise ValueError(f"Type d'entité hors inventaire : {entity['type']}.")
     for identifier, prediction in predictions.items():
         if id_split(identifier) not in gold_corpus_split:
             raise ValueError(f"Prédiction dans un autre split : {identifier}.")

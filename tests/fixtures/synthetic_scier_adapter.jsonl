@@ -1,0 +1,1 @@
+{"synthetic": true, "doc_id": "Paper (1)", "doc_tokens": ["A", "model", "tests", "data", "."], "sentences": [["A", "model"], ["tests", "data", "."]], "ner": [[[0, 1, "Method"]], [[2, 2, "Task"], [3, 3, "Dataset"], [4, 4, "Method"]]], "relations": [[], [[2, 2, 3, 3, "Used-For"], [3, 3, 4, 4, "Compare-With"]]]}

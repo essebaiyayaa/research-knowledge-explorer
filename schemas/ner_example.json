@@ -7,8 +7,8 @@
   "properties": {
     "schema_version": {"const": "1.0"},
     "example_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+$"},
-    "corpus": {"const": "scierc"},
-    "split": {"type": "string", "enum": ["train", "dev", "test"]},
+    "corpus": {"type": "string", "enum": ["scierc", "scier"]},
+    "split": {"type": "string", "enum": ["train", "dev", "test", "test_ood"]},
     "doc_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},
     "source_doc_id": {"type": "string", "minLength": 1},
     "sentence_id": {"type": "string", "minLength": 1, "pattern": "^[^/#]+$"},

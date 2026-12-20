@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from rke.evaluation.io import read_jsonl
-from rke.evaluation.relations import _gold_relation_views, _symmetric_labels, relation_key
+from rke.evaluation.datasets import load_dataset_labels
+from rke.evaluation.relations import _gold_relation_views, relation_key
 
 
 def _load_metrics(path: Path) -> dict[str, Any]:
@@ -155,7 +156,7 @@ def write_error_analysis(project: Path, seed: int = 11) -> Path:
                 break
 
     pair_by_id = {row["pair_id"]: row for row in gold_pairs}
-    symmetric = _symmetric_labels("scierc", pair_by_id)
+    symmetric = set(load_dataset_labels("scierc")["symmetric_relation_labels"])
     gold_by_relation, _labels = _gold_relation_views(gold_pairs, symmetric)
     pred_strict = set()
     for pair_id, pair in pair_by_id.items():

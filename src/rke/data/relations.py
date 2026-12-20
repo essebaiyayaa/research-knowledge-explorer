@@ -11,7 +11,7 @@ from typing import Any, Iterable, Mapping
 
 from jsonschema import Draft202012Validator
 
-from rke.data.adapters import SCIERC_EXPECTED_COUNTS
+from rke.data.adapters import SCIERC_EXPECTED_COUNTS, SCIER_EXPECTED_COUNTS, SCIER_SPLITS
 from rke.data.validate import validate_pair_record, validate_relation_entities
 from rke.ids import build_example_id, build_pair_id
 
@@ -221,7 +221,7 @@ def build_pair_records(
     for relation in relations:
         validate_relation_entities(relation, entities)
         if relation["label"] not in relation_labels:
-            raise ValueError(f"Label SciERC inconnu : {relation['label']}.")
+            raise ValueError(f"Label de relation inconnu : {relation['label']}.")
     deduplicated = _deduplicate_relations(relations)
     positives = _positive_pairs(deduplicated, symmetric_labels)
     records: list[dict[str, Any]] = []
@@ -386,6 +386,149 @@ def prepare_scierc_relations(interim_root: Path, ner_root: Path, output_root: Pa
         "candidate_policy": "intra-phrase, toutes les paires ordonnées, toutes les entités canoniques, négatifs exhaustifs",
         "seed": seed,
         "command": "python -m rke.cli prepare-scierc --stage relations",
+        "code_version": _code_version(project_root),
+        "files": {path.name: {"sha256": _sha256(path), "size_bytes": path.stat().st_size} for path in files},
+        "verification": verification,
+    }
+    (output_root / "MANIFEST.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"audit": audits, "stats": stats_by_split, "manifest": manifest}
+
+
+def _keep_smallest_relation_on_label_conflict(
+    relations: list[Mapping[str, Any]],
+) -> tuple[list[Mapping[str, Any]], list[dict[str, Any]]]:
+    """Garde le plus petit `relation_id` lorsqu'une paire orientée porte deux labels."""
+
+    by_direction: dict[tuple[str, str], list[Mapping[str, Any]]] = defaultdict(list)
+    for relation in relations:
+        by_direction[(relation["head_entity_id"], relation["tail_entity_id"])].append(relation)
+    kept: list[Mapping[str, Any]] = []
+    dropped: list[dict[str, Any]] = []
+    for group in by_direction.values():
+        labels = {relation["label"] for relation in group}
+        if len(labels) == 1:
+            kept.extend(group)
+            continue
+        winner = min(group, key=lambda relation: relation["relation_id"])
+        kept.append(winner)
+        dropped.extend(
+            {
+                "kept_relation_id": winner["relation_id"],
+                "kept_label": winner["label"],
+                "dropped_relation_id": relation["relation_id"],
+                "dropped_label": relation["label"],
+                "head_entity_id": relation["head_entity_id"],
+                "tail_entity_id": relation["tail_entity_id"],
+            }
+            for relation in group
+            if relation["relation_id"] != winner["relation_id"]
+        )
+    return kept, dropped
+
+
+def prepare_scier_relations(interim_root: Path, ner_root: Path, output_root: Path, project_root: Path, seed: int) -> dict[str, Any]:
+    """Audite puis écrit les candidats SciER exhaustifs, `test_ood` séparé."""
+
+    labels_config = json.loads((project_root / "configs" / "datasets" / "scier_labels.json").read_text(encoding="utf-8"))
+    relation_labels = set(labels_config["relation_labels"])
+    symmetric_labels = set(labels_config["symmetric_relation_labels"])
+    audits: dict[str, Any] = {}
+    loaded: dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], set[str]]] = {}
+    for split in SCIER_SPLITS:
+        expected = SCIER_EXPECTED_COUNTS[split]
+        source = interim_root / split
+        sentences = _read_jsonl(source / "sentences.jsonl")
+        entities = _read_jsonl(source / "entities.jsonl")
+        relations = _read_jsonl(source / "relations.jsonl")
+        if (len(sentences), len(entities), len(relations)) != (expected["sentences"], expected["entities"], expected["relations"]):
+            raise ValueError(f"{split}: comptes canoniques inattendus.")
+        observed_labels = {relation["label"] for relation in relations}
+        if not observed_labels <= relation_labels:
+            raise ValueError(f"{split}: labels hors inventaire : {sorted(observed_labels - relation_labels)}.")
+        ner_examples = _read_jsonl(ner_root / f"{split}.jsonl")
+        bio_ids = {entity["entity_id"] for example in ner_examples for entity in example["entities"]}
+        if bio_ids != {entity["entity_id"] for entity in entities}:
+            raise ValueError(f"{split}: le BIO SciER doit contenir toutes les entités canoniques.")
+        audits[split] = audit_relation_annotations(sentences, entities, relations, bio_ids, symmetric_labels)
+        loaded[split] = (sentences, entities, relations, bio_ids)
+    audit_path = project_root / "artifacts" / "relation_candidate_audit_scier.json"
+    audit_path.parent.mkdir(parents=True, exist_ok=True)
+    resolved: dict[str, list[Mapping[str, Any]]] = {}
+    dropped_conflicts: dict[str, list[dict[str, Any]]] = {}
+    for split, (_sentences, _entities, relations, _bio_ids) in loaded.items():
+        kept, dropped = _keep_smallest_relation_on_label_conflict(relations)
+        resolved[split] = kept
+        dropped_conflicts[split] = dropped
+    audit_path.write_text(
+        json.dumps(
+            {"by_split": audits, "label_conflicts_kept_smallest_relation_id": dropped_conflicts},
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    schema = json.loads((project_root / "schemas" / "pair_record.json").read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    output_root.mkdir(parents=True, exist_ok=True)
+    stats_by_split: dict[str, Any] = {}
+    verification: dict[str, Any] = {}
+    for split, (sentences, entities, relations, bio_ids) in loaded.items():
+        pair_relations = resolved[split]
+        records, details = build_pair_records(sentences, entities, pair_relations, bio_ids, relation_labels, symmetric_labels)
+        sentences_by_key = {(item["doc_id"], item["sentence_id"]): item for item in sentences}
+        entities_by_id = {item["entity_id"]: item for item in entities}
+        for record in records:
+            errors = list(validator.iter_errors(record))
+            if errors:
+                raise ValueError(f"{split}: pair_record invalide : {errors[0].message}")
+            sentence = sentences_by_key[(record["doc_id"], record["sentence_id"])]
+            validate_pair_record(record, entities_by_id, sentence, relation_labels, symmetric_labels)
+        split_stats = _relation_stats(records, sentences)
+        raw_symmetric = sum(relation["label"] in symmetric_labels for relation in pair_relations)
+        raw_oriented = len(pair_relations) - raw_symmetric
+        undeduplicated_expected = raw_oriented + 2 * raw_symmetric
+        duplicate_effect = sum(
+            1 + int(relation["label"] in symmetric_labels)
+            for relation in pair_relations
+            if relation not in details["deduplicated_relations"]
+        )
+        expected_after_deduplication = undeduplicated_expected - duplicate_effect
+        if split_stats["positive_pairs"] != expected_after_deduplication:
+            raise ValueError(
+                f"{split}: positifs générés={split_stats['positive_pairs']}, attendu={expected_after_deduplication}."
+            )
+        unique_relations = len({record["gold_relation_id"] for record in records if record["gold_relation_id"]})
+        _write_jsonl(output_root / f"{split}.jsonl", records)
+        stats_by_split[split] = {**split_stats, "unique_gold_relations": unique_relations}
+        verification[split] = {
+            "raw_relations": len(relations),
+            "label_conflict_relations_dropped_from_pairs": len(dropped_conflicts[split]),
+            "symmetric_raw_relations": raw_symmetric,
+            "unduplicated_expected_positives": undeduplicated_expected,
+            "duplicate_effect": duplicate_effect,
+            "expected_positives_after_deduplication": expected_after_deduplication,
+            "generated_positive_pairs": split_stats["positive_pairs"],
+            "unique_gold_relations": unique_relations,
+            "candidate_pairs": split_stats["pairs"],
+        }
+
+    labels = ["no_relation", *sorted(relation_labels)]
+    label_map = {
+        "labels": labels,
+        "label2id": {label: index for index, label in enumerate(labels)},
+        "id2label": {str(index): label for index, label in enumerate(labels)},
+    }
+    (output_root / "relation_label_map.json").write_text(json.dumps(label_map, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output_root / "stats.json").write_text(json.dumps(stats_by_split, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    files = sorted(path for path in output_root.iterdir() if path.is_file() and path.name != "MANIFEST.json")
+    manifest = {
+        "version": "v1",
+        "schema_version": "1.0",
+        "candidate_policy": "intra-phrase, toutes les paires ordonnées, toutes les entités canoniques, négatifs exhaustifs",
+        "seed": seed,
+        "command": "python -m rke.cli prepare-scier --stage relations",
         "code_version": _code_version(project_root),
         "files": {path.name: {"sha256": _sha256(path), "size_bytes": path.stat().st_size} for path in files},
         "verification": verification,

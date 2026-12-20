@@ -5,20 +5,26 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any, Iterable, Mapping
 
+from rke.evaluation.datasets import load_dataset_labels
 from rke.evaluation.io import id_split, stable_deduplicate
 
 
 def _symmetric_labels(corpus: str, pairs: Mapping[str, Mapping[str, Any]]) -> set[str]:
-    """Privilégie la politique écrite dans les paires, puis le corpus connu."""
+    """Lit les relations symétriques dans la configuration du corpus gold."""
 
-    declared = {row["label"] for row in pairs.values() if row.get("is_symmetric_label")}
-    if declared:
-        return declared
-    if corpus == "scierc":
-        return {"COMPARE", "CONJUNCTION"}
-    if corpus == "scier":
-        return {"Compare-With", "Synonym-Of"}
-    return set()
+    config = load_dataset_labels(corpus)
+    symmetric = set(config["symmetric_relation_labels"])
+    declared_types = set(config["entity_types"])
+    allowed_labels = set(config["relation_labels"]) | {"no_relation"}
+    for row in pairs.values():
+        if row["label"] not in allowed_labels:
+            raise ValueError(f"Label de paire hors inventaire {corpus} : {row['label']}.")
+        for endpoint in (row["head"], row["tail"]):
+            if endpoint["type"] not in declared_types:
+                raise ValueError(f"Type d'entité hors inventaire {corpus} : {endpoint['type']}.")
+        if "is_symmetric_label" in row and bool(row["is_symmetric_label"]) != (row["label"] in symmetric):
+            raise ValueError(f"is_symmetric_label incohérent avec la configuration {corpus} : {row.get('pair_id')}.")
+    return symmetric
 
 
 def _endpoint(entity: Mapping[str, Any], strict: bool) -> tuple[Any, ...]:
