@@ -54,7 +54,12 @@ python -m rke.cli prepare-scier --stage relations
 python -m rke.cli audit-data --corpus scierc
 python -m rke.cli audit-data --corpus scier
 python -m rke.cli train-crf
+python -m rke.cli train-crf --corpus scier
 python -m rke.cli train-re
+python -m rke.cli train-re --corpus scier
+python -m rke.cli freeze --corpus scier
+python -m rke.cli predict-baselines --corpus scier --split test
+python -m rke.cli predict-baselines --corpus scier --split test_ood
 python -m rke.cli evaluate
 python -m rke.cli ingest-pdf
 ```
