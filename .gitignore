@@ -27,3 +27,7 @@ docs/reference/
 .env
 !.env.example
 
+# Livraisons et sauvegardes locales
+handoff/
+backup/
+

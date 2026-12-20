@@ -130,13 +130,13 @@ Les paquets des 3 PDF ont été régénérés avec la configuration actuelle, `r
 - L'échantillon compte 80 paires seulement.
 - Trois documents seulement ont été ingérés.
 - La strate D ne fournit qu'un contrôle par la règle de trois, pas une estimation.
-- Les étiquettes ne sont pas humaines : deux lectures d'assistants, un désaccord, pas de relecture complète par Aya.
+- Les étiquettes ne sont pas humaines : deux lectures d'assistants, puis correction de `pair-034` par Aya. Après cette correction, le nombre de désaccords est 0.
 - Les baselines ne sont pas optimisées pour l'ingestion PDF.
 - En pipeline, les relations prédites sont souvent fausses ; l'évaluation d'orientation ci-dessus porte sur les entités gold de SciERC dev, pas sur le pipeline PDF.
 
 ## Décisions restant à prendre par Aya
 
-- Relire ou corriger `pair-034`, et plus largement les 80 labels si une relecture humaine est exigée.
+- Relire plus largement les 80 labels si une relecture humaine est exigée. `pair-034` a déjà été corrigé : le label final est `different`.
 - Décider si les alias proposés entrent dans `aliases_v1.json`.
 - Décider si le seuil flou reste à 90, et s'il doit un jour fusionner au lieu de seulement marquer `possible_match`.
 - Décider si une règle d'orientation est adoptée, sachant que (b) et l'application conjointe baissent le F1 gold dev, et que (c) le monte légèrement.

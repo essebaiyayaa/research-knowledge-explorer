@@ -92,7 +92,7 @@ python -m rke.cli evaluate re --mode pipeline --gold data/processed/scierc/v1/re
 
 `scripts/evaluate.py` est une enveloppe mince de cette même commande. Les formats attendus, schemas et fixtures de vérification sont documentés dans `docs/prediction_format.md`.
 
-Les sous-commandes sont des squelettes pendant la phase 1, à l'exception de la démonstration :
+La démonstration et les tests se lancent ainsi :
 
 ```bash
 python -m rke.cli evaluate --demo --config configs/demo.json
@@ -115,13 +115,11 @@ La commande `python -m rke.cli prepare-scierc --stage ner` écrit les fichiers v
 
 ## Contrat de données
 
-Les cinq JSON Schema versionnés se trouvent dans `schemas/`. Ils sont maintenus à la main : aucune génération depuis Pydantic n'est utilisée. Les fixtures minimales dans `tests/fixtures/` sont validées par les tests.
+Les JSON Schema versionnés se trouvent dans `schemas/`, y compris les schémas de prédiction et les schémas `graph_*_record.json`. Ils sont maintenus à la main : aucune génération depuis Pydantic n'est utilisée. Les fixtures minimales dans `tests/fixtures/` sont validées par les tests.
 
 ## Données et secrets
 
-Les données SciERC/SciER, poids, PDF, sorties d'exécution et `.env` sont ignorés par Git. Copier `.env.example` vers `.env` uniquement lorsqu'une phase requiert `OPENALEX_API_KEY`.
-
-Les données devront être téléchargées et auditées à la phase suivante ; aucun corpus réel n'est inclus dans ce dépôt.
+Les données SciERC/SciER, poids, PDF, sorties d'exécution et `.env` sont ignorés par Git. Copier `.env.example` vers `.env` uniquement lorsqu'une phase requiert `OPENALEX_API_KEY`. Les corpus restent hors du dépôt public ; seuls les manifestes de téléchargement sous `data/raw/*/MANIFEST.json` sont suivis.
 
 ## Licences des corpus
 
