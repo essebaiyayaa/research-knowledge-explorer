@@ -188,6 +188,43 @@ def _train_baseline(kind: str, corpus: str) -> int:
     return 0
 
 
+def _ingest_pdf(args: argparse.Namespace) -> int:
+    from rke.ingestion.config import load_ingestion_config
+    from rke.ingestion.pipeline import ingest_pdf
+
+    config = load_ingestion_config(PROJECT_ROOT / "configs" / "ingestion.yaml")
+    if args.section_mode:
+        config["section_mode"] = args.section_mode
+    pdfs: list[Path]
+    if args.pdf is not None:
+        pdfs = [_project_path(args.pdf)]
+    else:
+        directory = _project_path(args.pdf_dir)
+        pdfs = sorted(directory.glob("*.pdf")) if directory.is_dir() else []
+    if not pdfs:
+        raise SystemExit("Aucun PDF à ingérer.")
+    reports = []
+    for pdf in pdfs:
+        result = ingest_pdf(PROJECT_ROOT, pdf, config, run_models=not args.skip_models)
+        parsed = result.get("parsed") or {}
+        reports.append(
+            {
+                "pdf": str(pdf),
+                "state": result["state"]["state"],
+                "title": result["document"].get("title"),
+                "doi": result["document"].get("doi"),
+                "authors": [author["name"] for author in result["document"].get("authors") or []],
+                "n_sections": len(parsed.get("sections") or []),
+                "n_sentences": len(result["sentences"]),
+                "n_references": len(parsed.get("references") or result["document"].get("citations") or []),
+                "tei_path": (result.get("provenance") or {}).get("tei_path"),
+                "elapsed_seconds": result["elapsed_seconds"],
+            }
+        )
+    print(json.dumps(reports, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _freeze_scier() -> int:
     from rke.baselines.freeze import write_scier_freeze
 
@@ -303,7 +340,11 @@ def build_parser() -> argparse.ArgumentParser:
     predict.add_argument("--corpus", choices=("scierc", "scier"), required=True)
     predict.add_argument("--split", required=True)
     predict.add_argument("--allow-reread", action="store_true")
-    subparsers.add_parser("ingest-pdf")
+    ingest = subparsers.add_parser("ingest-pdf")
+    ingest.add_argument("--pdf", type=Path)
+    ingest.add_argument("--pdf-dir", type=Path, default=Path("data/pdfs_local"))
+    ingest.add_argument("--section-mode", choices=("abstract_only", "key_sections", "full_text"))
+    ingest.add_argument("--skip-models", action="store_true")
     audit = subparsers.add_parser("audit-data")
     audit.add_argument("--corpus", choices=("scier", "scierc"), required=True)
     evaluate = subparsers.add_parser("evaluate")
@@ -356,6 +397,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _freeze_scier()
     if args.command == "predict-baselines":
         return _predict_baselines(args.corpus, args.split, args.allow_reread)
+    if args.command == "ingest-pdf":
+        return _ingest_pdf(args)
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
 
 

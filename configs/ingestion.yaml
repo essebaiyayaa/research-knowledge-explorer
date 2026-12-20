@@ -1,3 +1,10 @@
 grobid_url: http://localhost:8070
+grobid_image: grobid/grobid:0.9.1-crf
+grobid_version_expected: 0.9.1
 relation_min_score: 0.5
-timeout_seconds: 60
+timeout_seconds: 120
+max_retries: 3
+retry_backoff_seconds: 2
+max_pdf_bytes: 20971520
+section_mode: key_sections
+health_timeout_seconds: 10
