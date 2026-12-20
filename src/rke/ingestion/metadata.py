@@ -83,11 +83,25 @@ def quality_flags(
     return flags
 
 
-def is_excluded_section(title: str, exclude: list[str]) -> bool:
+def is_pseudo_section_title(title: str) -> bool:
+    """Un titre terminé par ':' ou commençant par '###' n'est pas une vraie section."""
+
+    stripped = title.strip()
+    return stripped.endswith(":") or stripped.startswith("###")
+
+
+def is_appendix_heading(title: str) -> bool:
+    """Titre d'annexe : le mot appendix, ou une lettre majuscule puis un titre."""
+
     stripped = title.strip()
     if stripped.lower().startswith("appendix"):
         return True
-    if APPENDIX_TITLE.search(stripped) and "~" not in stripped and "[" not in stripped:
+    return bool(APPENDIX_TITLE.search(stripped) and "~" not in stripped and "[" not in stripped)
+
+
+def is_excluded_section(title: str, exclude: list[str]) -> bool:
+    stripped = title.strip()
+    if is_appendix_heading(stripped):
         return True
     lowered = f" {stripped.lower()} "
     for token in exclude:

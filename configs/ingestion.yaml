@@ -10,5 +10,5 @@ section_mode: key_sections
 health_timeout_seconds: 10
 min_selected_sentences: 20
 few_references_max: 10
-key_section_keywords: method,model,approach,experiment,evaluation,result,dataset,data,implementation,analysis,discussion
+key_section_keywords: method,model,approach,experiment,evaluation,result,dataset,data,implementation,analysis,discussion,baseline,ablation,architecture,setup,construction
 key_section_exclude: related work,reference,references,bibliography,acknowledgment,acknowledgement,acknowledgments,acknowledgements,appendix

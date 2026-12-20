@@ -17,6 +17,7 @@ from rke.inference.predictors import NerPredictor, RelationPredictor
 from rke.ingestion.defaults import load_scierc_baselines
 from rke.ingestion.grobid import GrobidClient, GrobidError
 from rke.ingestion.metadata import quality_flags
+from rke.ingestion.scores import unthresholded_pair_scores
 from rke.ingestion.tei_parser import TeiParser, sentence_identifier
 from rke.ingestion.tokenize import sentence_record
 
@@ -174,6 +175,8 @@ def ingest_pdf(
         if not section["included"]:
             continue
         for item in section["sentences"]:
+            if item.get("element_type") == "table":
+                continue
             sentence_id = sentence_identifier(section["title"], item["rank"], section["index"])
             record = sentence_record(
                 doc_id=doc_id,
@@ -200,6 +203,7 @@ def ingest_pdf(
                     "page": item["page"],
                     "selection_fallback": selection_meta["selection_fallback"],
                     "selection_reason": section["reason"],
+                    "element_type": item.get("element_type") or "body",
                 }
             )
 
@@ -299,9 +303,9 @@ def ingest_pdf(
                 row = {**row, "page": page_by_sentence.get((sentence["doc_id"], sentence["sentence_id"]))}
                 if float(row["score"]) >= min_score:
                     predicted_relations.append(row)
-            if hasattr(relation_predictor, "pair_scores"):
-                pairs = candidate_pairs_from_entities(sentence, sentence_entities)
-                scored = relation_predictor.pair_scores(pairs)
+            pairs = candidate_pairs_from_entities(sentence, sentence_entities)
+            scored = unthresholded_pair_scores(relation_predictor, pairs)
+            if scored:
                 by_pair = {pair["pair_id"]: pair for pair in pairs}
                 below_index = 0
                 for row in scored:

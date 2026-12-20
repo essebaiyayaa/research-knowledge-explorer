@@ -10,7 +10,13 @@ from langdetect import DetectorFactory, detect_langs
 from langdetect.lang_detect_exception import LangDetectException
 
 from rke.ids import safe_record_component
-from rke.ingestion.metadata import is_excluded_section, nfkc, parse_arxiv_id
+from rke.ingestion.metadata import (
+    is_appendix_heading,
+    is_excluded_section,
+    is_pseudo_section_title,
+    nfkc,
+    parse_arxiv_id,
+)
 
 
 TEI_NS = {"tei": "http://www.tei-c.org/ns/1.0"}
@@ -27,6 +33,11 @@ DEFAULT_KEY_KEYWORDS = [
     "implementation",
     "analysis",
     "discussion",
+    "baseline",
+    "ablation",
+    "architecture",
+    "setup",
+    "construction",
 ]
 DEFAULT_KEY_EXCLUDE = [
     "related work",
@@ -156,6 +167,11 @@ class TeiParser:
         language = self._language(abstract or " ".join(item["text"] for item in sentences[:8]))
         has_text = bool(abstract) or bool(sentences)
         figure_sentences = self._figure_or_table_sentences(root)
+        pages = [item["page"] for item in sentences if item.get("page")]
+        for node in root.iter():
+            page = _page_from_coords(node.get("coords"))
+            if page:
+                pages.append(page)
         return {
             "title": title,
             "title_raw": title_raw,
@@ -173,6 +189,8 @@ class TeiParser:
             "has_text": has_text,
             "scanned_suspected": not has_text,
             "figure_or_table_sentences": figure_sentences,
+            "tei_max_page": max(pages) if pages else None,
+            "tei_pages": sorted(set(pages)),
         }
 
     def select_sections(
@@ -187,11 +205,12 @@ class TeiParser:
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         keywords = keywords or DEFAULT_KEY_KEYWORDS
         exclude = exclude or DEFAULT_KEY_EXCLUDE
-        selected = []
-        for section in sections:
-            include, reason = self._decision(section, mode, keywords, exclude)
-            selected.append({**section, "included": include, "reason": reason})
-        selected_count = sum(len(section["sentences"]) for section in selected if section["included"])
+        selected = self._apply_selection(sections, mode, keywords, exclude)
+        selected_count = sum(
+            len([item for item in section["sentences"] if item.get("element_type") != "table"])
+            for section in selected
+            if section["included"]
+        )
         fallback = False
         fallback_reason = None
         applied = mode
@@ -201,18 +220,47 @@ class TeiParser:
                 "abstract_empty" if not (abstract or "").strip() else "below_min_selected_sentences"
             )
             applied = "full_text"
-            selected = []
-            for section in sections:
-                include, reason = self._decision(section, "full_text", keywords, exclude)
-                if include:
-                    reason = f"selection_fallback:{fallback_reason}"
-                selected.append({**section, "included": include, "reason": reason})
+            selected = self._apply_selection(sections, "full_text", keywords, exclude)
+            for section in selected:
+                if section["included"]:
+                    section["reason"] = f"selection_fallback:{fallback_reason}"
         return selected, {
             "selection_fallback": fallback,
             "selection_fallback_reason": fallback_reason,
             "section_mode_applied": applied,
-            "n_sentences_selected": sum(len(section["sentences"]) for section in selected if section["included"]),
+            "n_sentences_selected": sum(
+                len([item for item in section["sentences"] if item.get("element_type") != "table"])
+                for section in selected
+                if section["included"]
+            ),
         }
+
+    def _apply_selection(
+        self,
+        sections: list[dict[str, Any]],
+        mode: str,
+        keywords: list[str],
+        exclude: list[str],
+    ) -> list[dict[str, Any]]:
+        selected: list[dict[str, Any]] = []
+        appendix_started = False
+        previous_include = False
+        previous_reason = "aucune section precedente"
+        for section in sections:
+            title = section["title"] or ""
+            if section["kind"] != "abstract" and is_appendix_heading(title):
+                appendix_started = True
+            if appendix_started:
+                include, reason = False, "exclu : section d'annexe ou suivante, annexes aplaties par GROBID"
+            elif section["kind"] != "abstract" and (
+                is_pseudo_section_title(title) or section["kind"] in {"figure", "table"}
+            ):
+                include, reason = previous_include, f"sous-partie heritee de la section precedente ({previous_reason})"
+            else:
+                include, reason = self._decision(section, mode, keywords, exclude)
+                previous_include, previous_reason = include, reason
+            selected.append({**section, "included": include, "reason": reason})
+        return selected
 
     def _decision(
         self,
@@ -290,6 +338,44 @@ class TeiParser:
                 head = _text(div.find("tei:head", TEI_NS)) or f"section-{index}"
                 sections.append(self._section("body", head, div, index, nested=True))
                 index += 1
+            captions = set()
+            tables = set()
+            seen_texts = {
+                item["text"]
+                for section in sections
+                for item in section["sentences"]
+            }
+            for node in [child for child in list(body) if _local(child.tag) in {"figure", "table"}]:
+                kind = _local(node.tag)
+                if kind == "figure":
+                    head = _text(node.find("tei:head", TEI_NS)) or _text(node.find("tei:figDesc", TEI_NS)) or f"figure-{index}"
+                else:
+                    head = _text(node.find("tei:head", TEI_NS)) or f"table-{index}"
+                section = self._section(kind, head, node, index, nested=False)
+                kept_sentences = []
+                rank = 0
+                for item in section["sentences"]:
+                    if kind == "table" or item["element_type"] == "table":
+                        item["element_type"] = "table"
+                        tables.add(item["text"])
+                    else:
+                        item["element_type"] = "caption"
+                        captions.add(item["text"])
+                    if item["text"] in seen_texts:
+                        continue
+                    item["rank"] = rank
+                    kept_sentences.append(item)
+                    seen_texts.add(item["text"])
+                    rank += 1
+                section["sentences"] = kept_sentences
+                sections.append(section)
+                index += 1
+            for section in sections:
+                for item in section["sentences"]:
+                    if item["text"] in tables:
+                        item["element_type"] = "table"
+                    elif item["text"] in captions:
+                        item["element_type"] = "caption"
         return sections
 
     def _section(
@@ -302,8 +388,8 @@ class TeiParser:
     ) -> dict[str, Any]:
         sentences = []
         rank = 0
-        sources = self._sentence_sources(node, nested=nested)
-        for source in sources:
+        sources = self._sentence_sources(node, nested=nested, section_kind=kind)
+        for source, element_type in sources:
             text = _text(source)
             if not text:
                 continue
@@ -314,19 +400,69 @@ class TeiParser:
                     "page": _page_from_coords(source.get("coords")),
                     "rank": rank,
                     "section_index": index,
+                    "element_type": element_type,
                 }
             )
             rank += 1
         return {"kind": kind, "title": title, "index": index, "sentences": sentences}
 
     def _sentence_sources(
-        self, node: ElementTree.Element, nested: bool
-    ) -> list[ElementTree.Element]:
+        self, node: ElementTree.Element, nested: bool, section_kind: str
+    ) -> list[tuple[ElementTree.Element, str]]:
         owned = list(self._owned_nodes(node, skip_nested_divs=nested))
         sentence_nodes = [child for child in owned if _local(child.tag) == "s"]
-        if sentence_nodes:
-            return sentence_nodes
-        return [child for child in owned if _local(child.tag) in {"p", "ab"}]
+        sources = sentence_nodes or [child for child in owned if _local(child.tag) in {"p", "ab"}]
+        seen = {id(item) for item in sources}
+        parent_map = self._parent_map(node)
+        for child in owned:
+            local = _local(child.tag)
+            if local == "table" and id(child) not in seen:
+                sources.append(child)
+                seen.add(id(child))
+            if local == "figDesc" and id(child) not in seen:
+                if not any(_local(desc.tag) == "s" for desc in child.iter()):
+                    sources.append(child)
+                    seen.add(id(child))
+        classified: list[tuple[ElementTree.Element, str]] = []
+        for source in sources:
+            classified.append((source, self._element_type(source, node, section_kind)))
+        return classified
+
+    def _element_type(
+        self, source: ElementTree.Element, section_node: ElementTree.Element, section_kind: str
+    ) -> str:
+        if section_kind == "abstract":
+            return "abstract"
+        if section_kind == "table":
+            return "table"
+        if section_kind == "figure" and _local(source.tag) != "table":
+            current = source
+            parent_map = self._parent_map(section_node)
+            in_table = _local(source.tag) == "table"
+            while current is not None and current is not section_node and not in_table:
+                current = parent_map.get(current)
+                if current is not None and _local(current.tag) == "table":
+                    in_table = True
+            return "table" if in_table else "caption"
+        current: ElementTree.Element | None = source
+        ancestors: list[str] = [_local(source.tag)]
+        parent_map = self._parent_map(section_node)
+        while current is not None and current is not section_node:
+            current = parent_map.get(current)
+            if current is not None:
+                ancestors.append(_local(current.tag))
+        if "table" in ancestors or _local(source.tag) == "table":
+            return "table"
+        if "figure" in ancestors:
+            return "caption"
+        return "body"
+
+    def _parent_map(self, root: ElementTree.Element) -> dict[ElementTree.Element, ElementTree.Element]:
+        mapping: dict[ElementTree.Element, ElementTree.Element] = {}
+        for parent in root.iter():
+            for child in list(parent):
+                mapping[child] = parent
+        return mapping
 
     def _owned_nodes(
         self, node: ElementTree.Element, skip_nested_divs: bool

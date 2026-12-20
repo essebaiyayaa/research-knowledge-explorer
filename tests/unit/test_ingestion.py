@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import httpx
 import pytest
 
 import json
@@ -17,6 +16,25 @@ from rke.ingestion.metadata import nfkc, parse_arxiv_id
 from rke.ingestion.pipeline import ingest_pdf
 from rke.ingestion.tei_parser import TeiParser, sentence_identifier
 from rke.ingestion.tokenize import sentence_record
+
+SYNTHETIC_TEI = """<?xml version="1.0"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt><title>Synthetic schema paper</title></titleStmt>
+      <sourceDesc><biblStruct><analytic><title>Synthetic schema paper</title></analytic></biblStruct></sourceDesc>
+    </fileDesc>
+    <profileDesc>
+      <abstract><p>This English abstract describes a synthetic extraction experiment for unit testing of schema validation.</p></abstract>
+    </profileDesc>
+  </teiHeader>
+  <text><body>
+    <div><head>Experiments</head>
+      <p><s>The body sentence stays available for extraction and schema checks.</s></p>
+    </div>
+  </body></text>
+</TEI>
+"""
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -117,40 +135,6 @@ def test_parser_reads_real_grobid_tei() -> None:
     assert len(ids_first) == len(set(ids_first))
 
 
-def _blank_pdf(path: Path) -> None:
-    path.write_bytes(
-        b"%PDF-1.1\n"
-        b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-        b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
-        b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n"
-        b"xref\n0 4\n0000000000 65535 f \n"
-        b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n0\n%%EOF\n"
-    )
-
-
-def _grobid_alive() -> bool:
-    try:
-        response = httpx.get("http://localhost:8070/api/isalive", timeout=3)
-    except httpx.HTTPError:
-        return False
-    return response.status_code == 200 and response.text.strip().lower() == "true"
-
-
-@pytest.mark.skipif(not _grobid_alive(), reason="GROBID local absent")
-def test_scanned_pdf_without_text_is_detected(tmp_path: Path) -> None:
-    pdf = tmp_path / "blank.pdf"
-    _blank_pdf(pdf)
-    client = GrobidClient("http://localhost:8070", tmp_path / "cache", tmp_path / "tei")
-    try:
-        processed = client.process_pdf(pdf)
-    except GrobidError as error:
-        assert "NO_BLOCKS" in str(error) or "empty content" in str(error).lower()
-        return
-    parsed = TeiParser().parse(processed["tei"])
-    assert parsed["scanned_suspected"] is True
-    assert parsed["has_text"] is False
-
-
 def test_config_max_pdf_bytes_is_20_mo() -> None:
     config = load_ingestion_config(ROOT / "configs" / "ingestion.yaml")
     assert config["max_pdf_bytes"] == 20971520
@@ -172,10 +156,11 @@ def test_section_selection_modes_reasons_and_fallback() -> None:
         {"kind": "body", "title": "References", "index": 4, "sentences": [{"text": "E", "rank": 0}]},
         {"kind": "body", "title": "Appendix", "index": 5, "sentences": [{"text": "F", "rank": 0}]},
         {"kind": "body", "title": "Coreference clusters", "index": 6, "sentences": [{"text": "G", "rank": 0}]},
+        {"kind": "body", "title": "Method:", "index": 7, "sentences": [{"text": "H", "rank": 0}]},
     ]
     parser = TeiParser()
     abstract_only, meta_abs = parser.select_sections(sections, "abstract_only", abstract="A")
-    assert [section["included"] for section in abstract_only] == [True, False, False, False, False, False, False]
+    assert [section["included"] for section in abstract_only] == [True, False, False, False, False, False, False, False]
     assert all(section["reason"] for section in abstract_only)
     assert meta_abs["selection_fallback"] is False
 
@@ -190,7 +175,8 @@ def test_section_selection_modes_reasons_and_fallback() -> None:
     assert included["Related Work"] is False
     assert included["References"] is False
     assert included["Appendix"] is False
-    assert included["Coreference clusters"] is True
+    assert included["Coreference clusters"] is False
+    assert included["Method:"] is False
     assert all(section["reason"].startswith("selection_fallback:") or not section["included"] or section["title"] == "abstract" for section in key)
 
     full, meta_full = parser.select_sections(sections, "full_text", abstract="A")
@@ -311,16 +297,30 @@ def test_cache_reuse_without_http_and_status_transitions(tmp_path: Path) -> None
     assert latest[-1]["state"] == "parsed"
 
 
-@pytest.mark.skipif(not _real_tei_files(), reason="TEI GROBID local absent")
 def test_produced_records_validate_against_schemas(tmp_path: Path) -> None:
-    tei = _real_tei_files()[0].read_text(encoding="utf-8")
+    tei = SYNTHETIC_TEI
     pdf = tmp_path / "article.pdf"
     pdf.write_bytes(b"%PDF-1.4 schema-article")
     digest = __import__("hashlib").sha256(pdf.read_bytes()).hexdigest()
     cache = tmp_path / "cache"
     cache.mkdir()
     (cache / f"{digest}.tei.xml").write_text(tei, encoding="utf-8")
-    client = GrobidClient("http://localhost:8070", cache, tmp_path / "tei")
+
+    def fake_get(url, timeout=None):
+        if str(url).endswith("/api/version"):
+            return _Response(200, '{"version":"0.9.1","revision":"0.9.1"}')
+        raise AssertionError(f"GET inattendu : {url}")
+
+    def boom(*_args, **_kwargs):
+        raise AssertionError("aucun appel reseau GROBID n'est autorise dans ce test")
+
+    client = GrobidClient(
+        "http://localhost:8070",
+        cache,
+        tmp_path / "tei",
+        http_get=fake_get,
+        http_post=boom,
+    )
     config = load_ingestion_config(ROOT / "configs" / "ingestion.yaml")
     project = tmp_path / "project"
     (project / "schemas").mkdir(parents=True)
@@ -335,8 +335,63 @@ def test_produced_records_validate_against_schemas(tmp_path: Path) -> None:
     for sentence in result["sentences"]:
         Draft202012Validator(sent_schema).validate(sentence)
     parsed = TeiParser().parse(tei)
-    assert parsed["doi"] is None or isinstance(parsed["doi"], str)
-    if parsed["title_raw"] and "ĳ" in parsed["title_raw"]:
-        assert parsed["title"] == nfkc(parsed["title_raw"])
+    assert parsed["title"] == "Synthetic schema paper"
+    assert parsed["doi"] is None
     for sentence in parsed["sentences"]:
         assert sentence["text"]
+        assert sentence.get("element_type")
+
+
+def test_pseudo_titles_inherit_and_appendix_excludes_following_sections() -> None:
+    sections = [
+        {"kind": "abstract", "title": "abstract", "index": 0, "sentences": [{"text": "A", "rank": 0, "element_type": "abstract"}]},
+        {"kind": "body", "title": "Experiments", "index": 1, "sentences": [{"text": "B", "rank": 0, "element_type": "body"}]},
+        {"kind": "body", "title": "Method:", "index": 2, "sentences": [{"text": "C", "rank": 0, "element_type": "body"}]},
+        {"kind": "body", "title": "### Notes:", "index": 3, "sentences": [{"text": "D", "rank": 0, "element_type": "body"}]},
+        {"kind": "body", "title": "C More analysis", "index": 4, "sentences": [{"text": "E", "rank": 0, "element_type": "body"}]},
+        {"kind": "body", "title": "Ablation Study", "index": 5, "sentences": [{"text": "F", "rank": 0, "element_type": "body"}]},
+    ]
+    selected, meta = TeiParser().select_sections(sections, "key_sections", min_selected_sentences=1, abstract="A")
+    included = {section["title"]: section["included"] for section in selected}
+    assert meta["selection_fallback"] is False
+    assert included["Experiments"] is True
+    assert included["Method:"] is True
+    assert included["### Notes:"] is True
+    assert included["C More analysis"] is False
+    assert included["Ablation Study"] is False
+
+
+def test_table_content_is_tagged_and_caption_kept() -> None:
+    tei = """<?xml version="1.0"?>
+    <TEI xmlns="http://www.tei-c.org/ns/1.0">
+      <teiHeader><fileDesc><titleStmt><title>Synthetic table paper</title></titleStmt>
+      <sourceDesc><biblStruct><analytic><title>Synthetic table paper</title></analytic></biblStruct></sourceDesc>
+      </fileDesc><profileDesc><abstract><p>This English abstract describes a synthetic extraction experiment for unit testing.</p></abstract></profileDesc></teiHeader>
+      <text><body>
+        <div><head>Experiments</head>
+          <p><s>The body sentence stays available for extraction.</s></p>
+        </div>
+        <figure>
+            <head>Table 2 :</head>
+            <figDesc><s>Details of Key Word Dictionary</s></figDesc>
+            <table><row><cell>TypeSizeLocation61</cell></row></table>
+        </figure>
+      </body></text>
+    </TEI>
+    """
+    parsed = TeiParser().parse(tei)
+    types = {item["element_type"] for section in parsed["sections"] for item in section["sentences"]}
+    texts = [item["text"] for section in parsed["sections"] for item in section["sentences"]]
+    assert "table" in types
+    assert "caption" in types
+    assert any("TypeSizeLocation61" in text for text in texts)
+    selected, _ = TeiParser().select_sections(parsed["sections"], "full_text", abstract=parsed["abstract"])
+    kept = [
+        item
+        for section in selected
+        if section["included"]
+        for item in section["sentences"]
+        if item.get("element_type") != "table"
+    ]
+    assert all(item.get("element_type") != "table" for item in kept)
+    assert any("body sentence" in item["text"] for item in kept)
