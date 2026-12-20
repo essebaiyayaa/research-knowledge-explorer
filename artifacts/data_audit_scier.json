@@ -263,5 +263,351 @@
         }
       }
     }
+  },
+  "canonical_preparation": {
+    "seed": 42,
+    "canonical_counts": {
+      "train": {
+        "documents": 80,
+        "sentences": 5575,
+        "entities": 18041,
+        "relations": 8743,
+        "unresolved_relation_endpoints": 0,
+        "ambiguous_relation_endpoints": 0
+      },
+      "dev": {
+        "documents": 10,
+        "sentences": 713,
+        "entities": 2234,
+        "relations": 1132,
+        "unresolved_relation_endpoints": 0,
+        "ambiguous_relation_endpoints": 0
+      },
+      "test": {
+        "documents": 10,
+        "sentences": 854,
+        "entities": 2948,
+        "relations": 1626,
+        "unresolved_relation_endpoints": 0,
+        "ambiguous_relation_endpoints": 0
+      },
+      "test_ood": {
+        "documents": 6,
+        "sentences": 580,
+        "entities": 1295,
+        "relations": 582,
+        "unresolved_relation_endpoints": 0,
+        "ambiguous_relation_endpoints": 0
+      }
+    },
+    "overlap_pairs_by_split": {
+      "train": 0,
+      "dev": 0,
+      "test": 0,
+      "test_ood": 0
+    },
+    "manual_sample": [
+      {
+        "entity_id": "scier/test/52169846/131#e1",
+        "source_doc_id": "52169846",
+        "text": "classification",
+        "type": "Task",
+        "phrase": "This contributes to the understanding word embeddings specifically generated during the classification task , even when short , are well appropriate representations for this problem .",
+        "source_span_inclusive": [
+          6425,
+          6425
+        ],
+        "local_span_exclusive": [
+          11,
+          12
+        ]
+      },
+      {
+        "entity_id": "scier/train/35249701/34#e1",
+        "source_doc_id": "35249701",
+        "text": "CUBS",
+        "type": "Dataset",
+        "phrase": "More surprisingly , even a very aggressive single - shot pruning ratio of 9 0 % followed by re - training results in a small error increase compared to the unpruned errors ( top - 1 error increases from 1 5 . 7 5 % to 1 7 . 8 4 % for Stanford Cars , 2 4 . 1 3 % to 2 4 . 7 2 % for CUBS , and 8. 9 6 % to 9. 4 8 % for Flowers ) .",
+        "source_span_inclusive": [
+          1543,
+          1543
+        ],
+        "local_span_exclusive": [
+          70,
+          71
+        ]
+      },
+      {
+        "entity_id": "scier/train/146808333/14#e2",
+        "source_doc_id": "146808333",
+        "text": "channel shuffle",
+        "type": "Method",
+        "phrase": "ShuffleNet [ 4 9 ] utilizes group convolution and channel shuffle operations to further reduce the MAdds .",
+        "source_span_inclusive": [
+          350,
+          351
+        ],
+        "local_span_exclusive": [
+          9,
+          11
+        ]
+      },
+      {
+        "entity_id": "scier/test_ood/CVPR2023/109#e2",
+        "source_doc_id": "CVPR2023",
+        "text": "FPFH",
+        "type": "Method",
+        "phrase": "As shown by the table , in terms of the registration recall performance , MAC presents the best and is tied for the best results with FPFH and FCGF descriptor settings , respectively .",
+        "source_span_inclusive": [
+          3007,
+          3007
+        ],
+        "local_span_exclusive": [
+          26,
+          27
+        ]
+      },
+      {
+        "entity_id": "scier/train/52180375/32#e0",
+        "source_doc_id": "52180375",
+        "text": "scene segmentation",
+        "type": "Task",
+        "phrase": "Our attention network achieves outstanding performance consistently on four scene segmentation datasets , i.e. Cityscapes , Pascal VOC 2 0 1 2 , Pascal Context , and COCO Stuff .",
+        "source_span_inclusive": [
+          1557,
+          1558
+        ],
+        "local_span_exclusive": [
+          9,
+          11
+        ]
+      },
+      {
+        "entity_id": "scier/train/210164920/134#e1",
+        "source_doc_id": "210164920",
+        "text": "instance segmentation",
+        "type": "Task",
+        "phrase": "Recently , Kirillov et al. [ 1 0 1 ] used point - based rendering in Mask R - CNN and produce state - of - the - art instance segmentation model .",
+        "source_span_inclusive": [
+          4678,
+          4679
+        ],
+        "local_span_exclusive": [
+          29,
+          31
+        ]
+      },
+      {
+        "entity_id": "scier/train/202750230/6#e4",
+        "source_doc_id": "202750230",
+        "text": "large pre - trained model",
+        "type": "Method",
+        "phrase": "Overall , applying Layer - Drop to Transformer networks provides the following key advantages : • LayerDrop regularizes very deep Transformers and stabilizes their training , leading to stateof - the - art performance across a variety of benchmarks . • Small and efficient models of any depth can be extracted automatically at test time from a single large pre - trained model , without the need for finetuning . • LayerDrop is as simple to implement as dropout .",
+        "source_span_inclusive": [
+          366,
+          370
+        ],
+        "local_span_exclusive": [
+          58,
+          63
+        ]
+      },
+      {
+        "entity_id": "scier/train/53719742/14#e1",
+        "source_doc_id": "53719742",
+        "text": "text detection",
+        "type": "Task",
+        "phrase": "In this section , we focus on reviewing recently proposed CNN based text detection approaches and recent developments in instance segmentation tasks .",
+        "source_span_inclusive": [
+          659,
+          660
+        ],
+        "local_span_exclusive": [
+          12,
+          14
+        ]
+      },
+      {
+        "entity_id": "scier/test_ood/CVPR2023/46#e0",
+        "source_doc_id": "CVPR2023",
+        "text": "registration",
+        "type": "Task",
+        "phrase": "Fu et al . [ 14 ] proposed a registration framework that utilizes deep graph matching ( RGM ) that can find robust and accurate pointto-point correspondences .",
+        "source_span_inclusive": [
+          1275,
+          1275
+        ],
+        "local_span_exclusive": [
+          9,
+          10
+        ]
+      },
+      {
+        "entity_id": "scier/train/210164517/32#e0",
+        "source_doc_id": "210164517",
+        "text": "inception module",
+        "type": "Method",
+        "phrase": "The model is based on inception module [ 2 6 ] , involving 1X 1 Con - volutions and Global Average Pooling to reduce the number of trainable hyperparameters .",
+        "source_span_inclusive": [
+          958,
+          959
+        ],
+        "local_span_exclusive": [
+          5,
+          7
+        ]
+      },
+      {
+        "entity_id": "scier/test/210702798/73#e1",
+        "source_doc_id": "210702798",
+        "text": "adaptive feature pooling",
+        "type": "Method",
+        "phrase": "As in the Mask R - CNN , the output of the adaptive feature pooling layer feeds three branches .",
+        "source_span_inclusive": [
+          2873,
+          2875
+        ],
+        "local_span_exclusive": [
+          12,
+          15
+        ]
+      },
+      {
+        "entity_id": "scier/test_ood/CVPR2023/103#e0",
+        "source_doc_id": "CVPR2023",
+        "text": "registrations",
+        "type": "Task",
+        "phrase": "This indicates that registrations by MAC are very accurate and MAC is able to align low overlapping data .",
+        "source_span_inclusive": [
+          2835,
+          2835
+        ],
+        "local_span_exclusive": [
+          3,
+          4
+        ]
+      },
+      {
+        "entity_id": "scier/train/210920315/16#e3",
+        "source_doc_id": "210920315",
+        "text": "image classification",
+        "type": "Task",
+        "phrase": "Convolutional neural networks ( CNNs ) have significantly advanced the state - of - the - art in numerous computer vision applications , such as image classification [ 1 2 ] , [ 4 0 ] , [ 3 8 ] , [ 4 2 ] , object detection [ 3 6 ] , [ 3 2 ] , [ 4 4 ] , [ 2 8 ] , [ 2 0 ] , object counting [ 4 7 ] , [ 9 ] , [ 8 ] , [ 1 6 ] , image retrieval [ 3 4 ] , [ 3 5 ] , [ 2 2 ] , [ 4 8 ] , action recognition [ 3 9 ] , [ 3 7 ] , [ 1 8 ] , [ 2 7 ] , and pedestrian detection [ 5 1 ] , [ 3 3 ] , [ 5 2 ] , [ 4 5 ] .",
+        "source_span_inclusive": [
+          592,
+          593
+        ],
+        "local_span_exclusive": [
+          25,
+          27
+        ]
+      },
+      {
+        "entity_id": "scier/train/102351044/96#e4",
+        "source_doc_id": "102351044",
+        "text": "convolutional layer",
+        "type": "Method",
+        "phrase": "Specifically , we first evaluate and compare drop - neuron and drop - channel in our proposed convolutional building blocks illustrated in Figure 5b on VGG [ 2 6 ] , whose convolutional layer is a plain 3 × 3 conv following process 2 and 4 of Figure 4 .",
+        "source_span_inclusive": [
+          3633,
+          3634
+        ],
+        "local_span_exclusive": [
+          32,
+          34
+        ]
+      },
+      {
+        "entity_id": "scier/dev/202719327/20#e6",
+        "source_doc_id": "202719327",
+        "text": "BERT",
+        "type": "Method",
+        "phrase": "TinyBERT ( our method ) The main contributions of this work are as follows : 1 ) We propose a new Transformer distillation method to encourage that the linguistic knowledge encoded in teacher BERT can be well transferred to TinyBERT . 2 ) We propose a novel two - stage learning framework with performing the proposed Transformer distillation at both the pre - training and fine - tuning stages , which ensures that Tiny - BERT can capture both the general - domain and task - specific knowledge of the teacher BERT . 3 ) We show experimentally that our TinyBERT can achieve comparable results with teacher BERT on GLUE tasks , while having much fewer parameters ( ∼ 1 3 . 3 % ) and less inference time ( ∼ 1 0 . 6 % ) , and significantly outperforms other state - of - the - art baselines on BERT distillation .",
+        "source_span_inclusive": [
+          825,
+          825
+        ],
+        "local_span_exclusive": [
+          91,
+          92
+        ]
+      },
+      {
+        "entity_id": "scier/train/56657874/66#e3",
+        "source_doc_id": "56657874",
+        "text": "JAN",
+        "type": "Method",
+        "phrase": "In the above setting , we evaluate 4 existing domain adaptation ( DAN [ 2 3 ] , D - CORAL [ 3 9 ] , JAN [ 2 5 ] and RTN [ 2 4 ] ) methods for domain generalization settings .",
+        "source_span_inclusive": [
+          2235,
+          2235
+        ],
+        "local_span_exclusive": [
+          26,
+          27
+        ]
+      },
+      {
+        "entity_id": "scier/train/209386851/38#e1",
+        "source_doc_id": "209386851",
+        "text": "graph convolution",
+        "type": "Method",
+        "phrase": "This MLP shares weights across all points ( and all regions ) , analogous to a graph convolution [ 2 3 ] or a PointNet [ 4 3 ] .",
+        "source_span_inclusive": [
+          1306,
+          1307
+        ],
+        "local_span_exclusive": [
+          16,
+          18
+        ]
+      },
+      {
+        "entity_id": "scier/train/209386851/12#e0",
+        "source_doc_id": "209386851",
+        "text": "PointRend",
+        "type": "Method",
+        "phrase": "Viewed abstractly , a PointRend module accepts one or more typical CNN feature maps f ( x i , y i ) that are defined over regular grids , and outputs high - resolution predictions p(x i , y i ) over a finer grid .",
+        "source_span_inclusive": [
+          465,
+          465
+        ],
+        "local_span_exclusive": [
+          4,
+          5
+        ]
+      },
+      {
+        "entity_id": "scier/train/102351044/145#e0",
+        "source_doc_id": "102351044",
+        "text": "drop - path",
+        "type": "Method",
+        "phrase": "Lastly , with drop - path and drop - channel mechanisms introduced , DenseNet - L 1 6 9 - K 3 2 achieves 0. 4 3 % error rate drop .",
+        "source_span_inclusive": [
+          5697,
+          5699
+        ],
+        "local_span_exclusive": [
+          3,
+          6
+        ]
+      },
+      {
+        "entity_id": "scier/train/210713911/88#e1",
+        "source_doc_id": "210713911",
+        "text": "FGVC",
+        "type": "Task",
+        "phrase": "Our approach has also improved performance consistently on transfer learning such as FGVC and image retrieval tasks .",
+        "source_span_inclusive": [
+          2992,
+          2992
+        ],
+        "local_span_exclusive": [
+          12,
+          13
+        ]
+      }
+    ],
+    "ner_recall_ceiling": 1.0
   }
 }

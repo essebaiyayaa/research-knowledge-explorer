@@ -14,7 +14,11 @@ Pour les adaptateurs issus de corpus annotés au niveau document, `source_token_
 
 Pour SciERC à cette étape, `text` est reconstruit exactement par `" ".join(tokens)`. La ponctuation est donc séparée, par exemple `network .`. `token_char_offsets` est calculé sur ce texte reconstruit : chaque paire désigne le début inclus et la fin exclue du token correspondant. Cette reconstruction est une représentation de travail ; elle ne remplace pas le texte brut source.
 
+Pour SciER, les indices PLM sont globaux au document et la borne finale est incluse. L'adaptateur les convertit en indices de tokens locaux à la phrase, avec `token_end` exclusif. `doc_id` est l'identifiant sûr ; `source_doc_id` conserve la valeur d'origine du fichier PLM. Les splits écrits sont `train`, `dev`, `test` et `test_ood`. `test_ood` n'est jamais fusionné avec `test`.
+
 Les exemples NER plats SciERC v1 sont dans `data/processed/scierc/v1/ner/` et suivent `schemas/ner_example.json`. Les champs `entities` contiennent seulement les entités encodées dans BIO ; `dropped_entities` rend traçables les entités retirées par la règle de chevauchement. La valeur sentinelle `-100` n'est jamais écrite dans ces fichiers : le modèle à sous-tokens l'ajoutera côté entraînement.
+
+Les exemples NER plats SciER v1 sont dans `data/processed/scier/v1/ner/`. SciER n'a aucun chevauchement d'entités : le BIO est complet, `dropped_entities` est vide et le plafond de rappel mesuré vaut `1.0` sur `train`, `dev`, `test` et `test_ood`. Les types restent `Dataset`, `Method` et `Task`.
 
 `sentence_record.split` accepte `train`, `dev`, `test`, `test_ood` et `inference`. `inference` est réservé aux phrases extraites d'un PDF et porte `corpus: "ingestion"`.
 
@@ -30,7 +34,7 @@ L'entraînement et l'évaluation gardent strictement le label fourni par le corp
 | `Part-Of` (SciER) | `PART_OF` |
 | tout autre label avec `-` | même label en majuscules avec `-` remplacé par `_` |
 
-Les labels des corpus restent dans leur casse exacte jusqu'aux métriques. Le mapping s'applique uniquement à la frontière du graphe et aux relations SciERC retenues pour le graphe. Les relations propres à SciER ne sont pas chargées dans Neo4j dans la décision par défaut actuelle.
+Les labels des corpus restent dans leur casse exacte jusqu'aux métriques. Pour SciER, cela signifie `Part-Of`, `Compare-With`, `Synonym-Of`, et les autres labels tels qu'ils apparaissent dans les fichiers PLM. Le mapping s'applique uniquement à la frontière du graphe et aux relations SciERC retenues pour le graphe. SciER n'est pas chargé dans le graphe : ses relations restent dans les fichiers d'évaluation.
 
 Les tables exhaustives de cet export sont `configs/graph/scierc_type_map.json` et `configs/graph/scierc_relation_map.json`. La seule fonction autorisée pour cette frontière est `rke.data.graph.convert_graph_label` ; elle échoue explicitement lorsqu'un type ou label est absent de sa table. Aucun remplacement implicite de tiret ou de casse ne doit être ajouté ailleurs.
 
@@ -53,6 +57,10 @@ Pour une entité prédite par la CRF, le score est la moyenne des marginales du 
 ## Paires de relations SciERC
 
 `schemas/pair_record.json` décrit les paires exhaustives de `data/processed/scierc/v1/relations/`. Les champs `head_in_bio` et `tail_in_bio` indiquent l'appartenance à la vérité BIO plate ; ils ne filtrent jamais les candidats. `no_relation` est un label de paire seulement, interdit dans `relation_record` et dans l'export graphe. La politique complète est versionnée dans `docs/candidate_policy.md`.
+
+## Paires de relations SciER
+
+Les paires SciER v1 sont dans `data/processed/scier/v1/relations/`, avec `train`, `dev`, `test` et `test_ood` séparés. La politique de candidats est la même que SciERC : intra-phrase, toutes les paires ordonnées, négatifs exhaustifs. `Compare-With` et `Synonym-Of` sont symétriques : une relation gold produit deux lignes de paires. Les labels restent dans la casse du corpus. `evaluate` charge les types et les relations symétriques depuis `configs/datasets/scier_labels.json`.
 
 ## Export gold graphe SciERC
 

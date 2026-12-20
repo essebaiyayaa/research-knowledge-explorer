@@ -48,6 +48,9 @@ python -m rke.cli prepare-scierc --stage ner
 python -m rke.cli prepare-scierc --stage relations
 python -m rke.cli prepare-scierc --stage graph
 python -m rke.cli prepare-scier
+python -m rke.cli prepare-scier --stage canonical
+python -m rke.cli prepare-scier --stage ner
+python -m rke.cli prepare-scier --stage relations
 python -m rke.cli audit-data --corpus scierc
 python -m rke.cli audit-data --corpus scier
 python -m rke.cli train-crf
@@ -85,6 +88,10 @@ La commande `python -m rke.cli prepare-scierc --stage ner` écrit les fichiers v
 ## Relations et export graphe SciERC
 
 `prepare-scierc --stage relations` écrit toutes les paires ordonnées intra-phrase dans `data/processed/scierc/v1/relations/`, sans sous-échantillonnage. `negative_ratio` et `negative_sampling_seed` sont réservés à l'entraînement de la baseline. `prepare-scierc --stage graph` écrit l'export gold sans `Generic` dans `data/processed/scierc/v1/graph/`; les mappings vers le vocabulaire du graphe sont appliqués uniquement à cette frontière.
+
+## Sorties SciER
+
+`prepare-scier` écrit l'étape canonique dans `data/interim/scier/`, le NER dans `data/processed/scier/v1/ner/` et les paires dans `data/processed/scier/v1/relations/`. Les splits sont `train`, `dev`, `test` et `test_ood`. SciER n'a pas d'étape graphe.
 
 ## Contrat de données
 
