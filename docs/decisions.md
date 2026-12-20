@@ -2,7 +2,7 @@
 
 ## Phase 1 - Socle et contrat de données
 
-Aya prend les décisions par défaut ci-dessous, les écrit ici et les communique par message à Amos et Fatima, sans réunion ni validation bloquante. Les retours sont acceptés tant qu'Amos n'a pas lancé ses entraînements ; ensuite, toute modification incompatible passe par une migration explicite de `schema_version`.
+Les décisions par défaut ci-dessous sont écrites ici et communiquées par message à Amos et Fatima, sans réunion ni validation bloquante. Les retours sont acceptés tant qu'Amos n'a pas lancé ses entraînements ; ensuite, toute modification incompatible passe par une migration explicite de `schema_version`.
 
 | Sujet | Décision | Justification |
 |---|---|---|
@@ -82,5 +82,5 @@ Aya prend les décisions par défaut ci-dessous, les écrit ici et les communiqu
 | CITES | Une arête CITES n'est créée que depuis `referenced_works` OpenAlex. Le nombre de références GROBID est conservé pour comparaison. | GROBID n'identifie pas les œuvres citées de façon stable. |
 | Conflits d'orientation | Les paires sont classées en (a) symétrique dans les deux sens, (b) orientée contradictoire, (c) deux labels pour la même paire non ordonnée. Aucune règle d'arbitrage n'est appliquée avant une évaluation sur SciERC dev. | Le décompte unique mélangeait des cas différents. |
 | Mentions `garbled_text` | Une mention est marquée si au moins 60 % de ses tokens ont un seul caractère avec au moins 4 tokens, ou si elle n'a aucun mot de 3 lettres ou plus et au moins 2 tokens. `ID` n'est pas marqué. Les mentions marquées restent en audit et sortent du paquet graphe. | Les seuils sont fixés avant annotation et ne sont pas réglés sur un test. |
-| Fusion d'entités | `canonical_id` est le type de graphe plus le SHA-256 de `type|nom normalisé`. La fusion n'a lieu qu'entre mentions du même type de graphe. Un score RapidFuzz au moins égal à `resolution_similarity_threshold` produit seulement `possible_match`. `configs/resolution/aliases_v1.json` reste vide tant qu'Aya n'a pas validé d'alias. | Une mauvaise fusion pollue le graphe. |
+| Fusion d'entités | `canonical_id` est le type de graphe plus le SHA-256 de `type|nom normalisé`. La fusion n'a lieu qu'entre mentions du même type de graphe. Un score RapidFuzz au moins égal à `resolution_similarity_threshold` produit seulement `possible_match`. `configs/resolution/aliases_v1.json` reste vide tant qu'aucun alias n'a été validé. | Une mauvaise fusion pollue le graphe. |
 | Schémas graphe | Les champs ajoutés aux `graph_*_record.json` sont optionnels. `schema_version` reste `1.0`. Les nouveaux nœuds et arêtes ont leurs propres schémas. | L'export gold SciERC déjà livré reste valide. |
