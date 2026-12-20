@@ -13,7 +13,7 @@ from jsonschema import Draft202012Validator
 from rke.evaluation.io import write_jsonl
 from rapidfuzz import fuzz
 
-from rke.ingestion.filtering import filter_for_graph, orientation_conflicts
+from rke.ingestion.filtering import filter_for_graph, orientation_conflicts, resolve_orientation_conflicts
 from rke.ingestion.names import is_garbled_text
 from rke.ingestion.package import local_org_id, local_person_id, write_document_package
 from rke.ingestion.resolution import load_aliases, resolve_mentions
@@ -115,16 +115,20 @@ def enrich_document(
         else:
             graph_entities_src.append(flagged)
     garbled_ids = {entity["entity_id"] for entity in garbled_entities}
+    labels = json.loads((project / "configs" / "datasets" / "scierc_labels.json").read_text(encoding="utf-8"))
+    symmetric = set(labels["symmetric_relation_labels"])
     graph_relations_src = [
         relation
         for relation in filtered["relations"]
         if relation["head_entity_id"] not in garbled_ids and relation["tail_entity_id"] not in garbled_ids
     ]
+    if bool(config.get("resolve_orientation_conflicts", False)):
+        graph_relations_src = resolve_orientation_conflicts(
+            graph_relations_src, symmetric_labels=symmetric
+        )
     write_jsonl(interim / "entities_filtered.jsonl", filtered["entities"])
     write_jsonl(interim / "relations_filtered.jsonl", filtered["relations"])
     write_jsonl(interim / "entities_garbled.jsonl", garbled_entities)
-    labels = json.loads((project / "configs" / "datasets" / "scierc_labels.json").read_text(encoding="utf-8"))
-    symmetric = set(labels["symmetric_relation_labels"])
     conflicts = orientation_conflicts(filtered["relations"], symmetric_labels=symmetric)
     (interim / "orientation_conflicts.json").write_text(
         json.dumps(conflicts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

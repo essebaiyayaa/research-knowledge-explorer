@@ -79,3 +79,40 @@ def orientation_conflicts(
         if category:
             conflicts.append({"pair": list(pair), "category": category, "relations": rows})
     return conflicts
+
+
+def _relation_identity(row: dict[str, Any]) -> str:
+    return str(row.get("relation_id") or row.get("pair_id") or "")
+
+
+def _keep_highest_score(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    return sorted(rows, key=lambda row: (-float(row.get("score") or 0.0), _relation_identity(row)))[0]
+
+
+def resolve_orientation_conflicts(
+    relations: list[dict[str, Any]],
+    *,
+    symmetric_labels: set[str] | None = None,
+    categories: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Garde une arête par paire en conflit : (a) une arête, (b) et (c) score puis relation_id."""
+
+    apply = categories or {"a", "b", "c"}
+    drop: set[str] = set()
+    for conflict in orientation_conflicts(relations, symmetric_labels=symmetric_labels):
+        category = conflict["category"]
+        rows = conflict["relations"]
+        if category == "a_symmetric_both_directions" and "a" in apply:
+            keep = _keep_highest_score(rows)
+        elif category == "b_oriented_both_directions" and "b" in apply:
+            keep = _keep_highest_score(rows)
+        elif category == "c_different_labels" and "c" in apply:
+            keep = _keep_highest_score(rows)
+        else:
+            continue
+        keep_id = _relation_identity(keep)
+        for row in rows:
+            identity = _relation_identity(row)
+            if identity != keep_id:
+                drop.add(identity)
+    return [row for row in relations if _relation_identity(row) not in drop]

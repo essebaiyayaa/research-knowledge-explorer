@@ -1,0 +1,30 @@
+{
+  "version": "aliases_proposed",
+  "aliases": [
+    {
+      "type": "Task",
+      "alias": "relation extraction task",
+      "canonical_name": "relation extraction"
+    },
+    {
+      "type": "Task",
+      "alias": "information extraction tasks",
+      "canonical_name": "information extraction"
+    },
+    {
+      "type": "Dataset",
+      "alias": "SCIERCdataset",
+      "canonical_name": "SCIERC dataset"
+    },
+    {
+      "type": "Task",
+      "alias": "Relation extrac-",
+      "canonical_name": "relation extraction"
+    },
+    {
+      "type": "Task",
+      "alias": "❷ annotation notes",
+      "canonical_name": "annotation notes"
+    }
+  ]
+}
