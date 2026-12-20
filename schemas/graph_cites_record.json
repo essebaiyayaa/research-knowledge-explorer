@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "graph_cites_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "citing_openalex_id", "cited_openalex_id", "doc_id", "metadata_source"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "citing_openalex_id": {"type": "string", "minLength": 1},
+    "cited_openalex_id": {"type": "string", "minLength": 1},
+    "doc_id": {"type": "string", "minLength": 1},
+    "metadata_source": {"const": "openalex"}
+  }
+}

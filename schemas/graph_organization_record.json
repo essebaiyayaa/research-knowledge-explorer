@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "graph_organization_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "organization_id", "name", "openalex_id", "doc_id", "metadata_source", "match_method"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "organization_id": {"type": "string", "minLength": 1},
+    "name": {"type": "string", "minLength": 1},
+    "openalex_id": {"type": ["string", "null"]},
+    "doc_id": {"type": "string", "minLength": 1},
+    "metadata_source": {"enum": ["grobid", "openalex", "both"]},
+    "match_method": {"type": "string", "minLength": 1}
+  }
+}

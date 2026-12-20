@@ -1,1 +1,1 @@
-"""Ingestion PDF via GROBID et parseur TEI. OpenAlex et résolution d'entités hors de cette phase."""
+"""Ingestion PDF via GROBID, OpenAlex et résolution d'entités."""

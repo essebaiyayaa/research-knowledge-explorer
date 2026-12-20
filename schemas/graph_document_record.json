@@ -8,14 +8,19 @@
     "schema_version": {"const": "1.0"},
     "doc_id": {"type": "string", "pattern": "^[^/#]+$"},
     "source_doc_id": {"type": "string", "minLength": 1},
-    "split": {"enum": ["train", "dev", "test"]},
-    "title": {"type": "null"},
-    "doi": {"type": "null"},
-    "arxiv_id": {"type": "null"},
-    "year": {"type": "null"},
-    "venue": {"type": "null"},
-    "openalex_id": {"type": "null"},
-    "status": {"const": "done"},
-    "status_message": {"type": "null"}
+    "split": {"enum": ["train", "dev", "test", "inference"]},
+    "title": {"type": ["string", "null"]},
+    "doi": {"type": ["string", "null"]},
+    "arxiv_id": {"type": ["string", "null"]},
+    "year": {"type": ["integer", "null"], "minimum": 1},
+    "venue": {"type": ["string", "null"]},
+    "openalex_id": {"type": ["string", "null"]},
+    "status": {"enum": ["done", "unresolved"]},
+    "status_message": {"type": ["string", "null"]},
+    "match_method": {"type": ["string", "null"]},
+    "metadata_source": {"type": "object", "additionalProperties": {"type": "string", "enum": ["grobid", "openalex", "both"]}},
+    "quality_flags": {"type": "array", "items": {"type": "string"}},
+    "grobid_reference_count": {"type": ["integer", "null"], "minimum": 0},
+    "openalex_referenced_works_count": {"type": ["integer", "null"], "minimum": 0}
   }
 }

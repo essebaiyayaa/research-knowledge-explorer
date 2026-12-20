@@ -8,11 +8,15 @@
     "schema_version": {"const": "1.0"},
     "doc_id": {"type": "string", "pattern": "^[^/#]+$"},
     "source_doc_id": {"type": "string", "minLength": 1},
-    "split": {"enum": ["train", "dev", "test"]},
+    "split": {"enum": ["train", "dev", "test", "inference"]},
     "sentence_id": {"type": "string", "pattern": "^[^/#]+$"},
     "text": {"type": "string"},
     "tokens": {"type": "array", "items": {"type": "string"}},
-    "page": {"type": "null"},
-    "source": {"const": "gold-annotation"}
+    "page": {"type": ["integer", "null"], "minimum": 1},
+    "source": {"type": "string", "minLength": 1},
+    "section": {"type": ["string", "null"]},
+    "element_type": {"type": ["string", "null"]},
+    "selection_method": {"type": ["string", "null"]},
+    "quality_flags": {"type": "array", "items": {"type": "string"}}
   }
 }

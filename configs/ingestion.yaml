@@ -12,3 +12,12 @@ min_selected_sentences: 20
 few_references_max: 10
 key_section_keywords: method,model,approach,experiment,evaluation,result,dataset,data,implementation,analysis,discussion,baseline,ablation,architecture,setup,construction
 key_section_exclude: related work,reference,references,bibliography,acknowledgment,acknowledgement,acknowledgments,acknowledgements,appendix
+openalex_url: https://api.openalex.org
+openalex_timeout_seconds: 30
+openalex_max_retries: 3
+openalex_retry_backoff_seconds: 2
+openalex_retry_status_codes: 429,409
+openalex_requests_per_second: 10
+resolution_similarity_threshold: 90
+resolution_sample_seed: 11
+resolution_sample_size: 80

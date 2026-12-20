@@ -73,6 +73,8 @@ def ingest_pdf(
     ner: NerPredictor | None = None,
     relations: RelationPredictor | None = None,
     run_models: bool = True,
+    openalex_client: Any = None,
+    no_openalex: bool = False,
 ) -> dict[str, Any]:
     """Ingère un PDF et écrit les sorties intermédiaires, sans doublon de phrase."""
 
@@ -381,4 +383,6 @@ def ingest_pdf(
         "provenance": provenance,
         "metadata": metadata,
         "elapsed_seconds": state["elapsed_seconds"],
+        "openalex_client": openalex_client,
+        "no_openalex": no_openalex,
     }

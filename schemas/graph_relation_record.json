@@ -9,18 +9,22 @@
     "relation_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#r[0-9]+$"},
     "doc_id": {"type": "string", "pattern": "^[^/#]+$"},
     "source_doc_id": {"type": "string", "minLength": 1},
-    "split": {"enum": ["train", "dev", "test"]},
+    "split": {"enum": ["train", "dev", "test", "inference"]},
     "sentence_id": {"type": "string", "pattern": "^[^/#]+$"},
     "evidence_sentence": {"type": "string", "minLength": 1},
-    "page": {"type": "null"},
+    "page": {"type": ["integer", "null"], "minimum": 1},
     "head_entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
     "tail_entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
     "original_label": {"type": "string", "minLength": 1},
     "graph_label": {"type": "string", "pattern": "^[A-Z_]+$"},
     "symmetric": {"type": "boolean"},
-    "model_name": {"const": "gold-annotation"},
-    "model_version": {"const": "scierc-v1"},
-    "is_gold": {"const": true},
-    "score": {"type": "null"}
+    "model_name": {"type": "string", "minLength": 1},
+    "model_version": {"type": "string", "minLength": 1},
+    "is_gold": {"type": "boolean"},
+    "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "head_canonical_id": {"type": ["string", "null"]},
+    "tail_canonical_id": {"type": ["string", "null"]},
+    "quality_flags": {"type": "array", "items": {"type": "string"}},
+    "selection_method": {"type": ["string", "null"]}
   }
 }

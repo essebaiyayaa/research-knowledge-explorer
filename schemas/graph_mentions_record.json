@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "graph_mentions_record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "doc_id", "sentence_id", "entity_id", "canonical_id", "page"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "doc_id": {"type": "string", "minLength": 1},
+    "sentence_id": {"type": "string", "minLength": 1},
+    "entity_id": {"type": "string", "minLength": 1},
+    "canonical_id": {"type": ["string", "null"]},
+    "page": {"type": ["integer", "null"], "minimum": 1}
+  }
+}

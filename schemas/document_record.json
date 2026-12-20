@@ -15,8 +15,9 @@
     "year": {"type": ["integer", "null"], "minimum": 1},
     "venue": {"type": ["string", "null"]},
     "openalex_id": {"type": ["string", "null"]},
-    "status": {"type": "string", "enum": ["queued", "processing", "done", "failed"]},
+    "status": {"type": "string", "enum": ["queued", "processing", "done", "failed", "unresolved"]},
     "status_message": {"type": ["string", "null"]},
+    "match_method": {"type": ["string", "null"]},
     "metadata_source": {"type": "object", "additionalProperties": {"type": "string", "enum": ["grobid", "openalex", "both"]}},
     "authors": {
       "type": "array",

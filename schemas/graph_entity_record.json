@@ -7,10 +7,10 @@
   "properties": {
     "schema_version": {"const": "1.0"},
     "entity_id": {"type": "string", "pattern": "^[^/#]+/[^/#]+/[^/#]+/[^/#]+#e[0-9]+$"},
-    "canonical_id": {"type": "null"},
+    "canonical_id": {"type": ["string", "null"]},
     "doc_id": {"type": "string", "pattern": "^[^/#]+$"},
     "source_doc_id": {"type": "string", "minLength": 1},
-    "split": {"enum": ["train", "dev", "test"]},
+    "split": {"enum": ["train", "dev", "test", "inference"]},
     "sentence_id": {"type": "string", "pattern": "^[^/#]+$"},
     "text": {"type": "string", "minLength": 1},
     "original_type": {"type": "string", "minLength": 1},
@@ -18,10 +18,12 @@
     "graph_display_type": {"type": "string", "minLength": 1},
     "token_start": {"type": "integer", "minimum": 0},
     "token_end": {"type": "integer", "minimum": 1},
-    "page": {"type": "null"},
-    "model_name": {"const": "gold-annotation"},
-    "model_version": {"const": "scierc-v1"},
-    "is_gold": {"const": true},
-    "score": {"type": "null"}
+    "page": {"type": ["integer", "null"], "minimum": 1},
+    "model_name": {"type": "string", "minLength": 1},
+    "model_version": {"type": "string", "minLength": 1},
+    "is_gold": {"type": "boolean"},
+    "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "quality_flags": {"type": "array", "items": {"type": "string"}},
+    "selection_method": {"type": ["string", "null"]}
   }
 }

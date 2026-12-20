@@ -203,9 +203,33 @@ def _ingest_pdf(args: argparse.Namespace) -> int:
         pdfs = sorted(directory.glob("*.pdf")) if directory.is_dir() else []
     if not pdfs:
         raise SystemExit("Aucun PDF à ingérer.")
+    from rke.ingestion.enrich import enrich_document, write_resolution_sample
+    from rke.ingestion.openalex import MissingOpenAlexKey, build_openalex_client
+
+    try:
+        openalex_client = build_openalex_client(PROJECT_ROOT, config, no_openalex=args.no_openalex)
+    except MissingOpenAlexKey as error:
+        raise SystemExit(str(error)) from error
     reports = []
     for pdf in pdfs:
-        result = ingest_pdf(PROJECT_ROOT, pdf, config, run_models=not args.skip_models)
+        result = ingest_pdf(
+            PROJECT_ROOT,
+            pdf,
+            config,
+            run_models=not args.skip_models,
+            openalex_client=openalex_client,
+            no_openalex=args.no_openalex,
+        )
+        if result["state"]["state"] == "parsed":
+            enriched = enrich_document(
+                PROJECT_ROOT,
+                result,
+                config,
+                openalex_client=openalex_client,
+                no_openalex=args.no_openalex,
+            )
+            result["document"] = enriched["document"]
+            result["enrichment"] = enriched
         parsed = result.get("parsed") or {}
         reports.append(
             {
@@ -217,10 +241,14 @@ def _ingest_pdf(args: argparse.Namespace) -> int:
                 "n_sections": len(parsed.get("sections") or []),
                 "n_sentences": len(result["sentences"]),
                 "n_references": len(parsed.get("references") or result["document"].get("citations") or []),
+                "openalex_id": result["document"].get("openalex_id"),
+                "match_method": result["document"].get("match_method"),
                 "tei_path": (result.get("provenance") or {}).get("tei_path"),
                 "elapsed_seconds": result["elapsed_seconds"],
             }
         )
+    if pdfs:
+        write_resolution_sample(PROJECT_ROOT, config)
     print(json.dumps(reports, ensure_ascii=False, indent=2))
     return 0
 
@@ -345,6 +373,7 @@ def build_parser() -> argparse.ArgumentParser:
     ingest.add_argument("--pdf-dir", type=Path, default=Path("data/pdfs_local"))
     ingest.add_argument("--section-mode", choices=("abstract_only", "key_sections", "full_text"))
     ingest.add_argument("--skip-models", action="store_true")
+    ingest.add_argument("--no-openalex", action="store_true")
     audit = subparsers.add_parser("audit-data")
     audit.add_argument("--corpus", choices=("scier", "scierc"), required=True)
     evaluate = subparsers.add_parser("evaluate")
