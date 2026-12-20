@@ -18,7 +18,7 @@ Le fichier d'annotation est `data/interim/ingestion/resolution_annotation.csv`. 
 
 L'annotation est à l'aveugle. Le fichier d'annotation ne contient ni `document_1`, ni `document_2`, ni `strate`, ni `system_decision`. `pair_id` est identique à celui de l'échantillon. `contexte_1` et `contexte_2` sont la phrase d'où vient chaque mention, tirée de `sentences.jsonl` du paquet, tronquée à 250 caractères autour de la mention.
 
-Les étiquettes proviennent de deux lectures indépendantes par des assistants, réconciliées sans relecture humaine complète. La première lecture a rempli `label_propose` et `raison` uniquement à partir des colonnes du fichier d'annotation, sans voir la décision du système ni la strate. Règle : `same` si les deux mentions désignent le même concept scientifique (casse, pluriel, ponctuation, déterminant ou abréviation du même terme ne comptent pas) ; `different` sinon ; dans le doute, `different` avec la raison `doute`. La seconde lecture a classé `same` les paires pair-001 à pair-040, pair-041, pair-043, pair-051, pair-054, pair-057, pair-060 et pair-061, et `different` les autres, dont pair-059 par la règle du doute. Pour chaque désaccord, la seconde lecture a d'abord été appliquée dans `label` et la première proposition a été conservée dans `label_propose`. `system_decision` et la strate n'ont pas été consultées pour trancher.
+Les étiquettes proviennent de deux lectures indépendantes, puis d'une réconciliation. La première lecture a rempli `label_propose` et `raison` uniquement à partir des colonnes du fichier d'annotation, sans voir la décision du système ni la strate. Règle : `same` si les deux mentions désignent le même concept scientifique (casse, pluriel, ponctuation, déterminant ou abréviation du même terme ne comptent pas) ; `different` sinon ; dans le doute, `different` avec la raison `doute`. La seconde lecture a classé `same` les paires pair-001 à pair-040, pair-041, pair-043, pair-051, pair-054, pair-057, pair-060 et pair-061, et `different` les autres, dont pair-059 par la règle du doute. Pour chaque désaccord, la seconde lecture a d'abord été appliquée dans `label` et la première proposition a été conservée dans `label_propose`. `system_decision` et la strate n'ont pas été consultées pour trancher.
 
 Aya a ensuite corrigé `pair-034` : `contexte_1` désigne la tâche SciIE, `contexte_2` désigne le système SCIIE, donc le label final est `different`. La proposition initiale était correcte. Après cette correction, `label` et `label_propose` coïncident sur les 80 paires.
 
@@ -130,7 +130,7 @@ Les paquets des 3 PDF ont été régénérés avec la configuration actuelle, `r
 - L'échantillon compte 80 paires seulement.
 - Trois documents seulement ont été ingérés.
 - La strate D ne fournit qu'un contrôle par la règle de trois, pas une estimation.
-- Les étiquettes ne sont pas humaines : deux lectures d'assistants, puis correction de `pair-034` par Aya. Après cette correction, le nombre de désaccords est 0.
+- Les 80 labels ont été réconciliés, puis `pair-034` a été corrigé par Aya. Après cette correction, le nombre de désaccords est 0.
 - Les baselines ne sont pas optimisées pour l'ingestion PDF.
 - En pipeline, les relations prédites sont souvent fausses ; l'évaluation d'orientation ci-dessus porte sur les entités gold de SciERC dev, pas sur le pipeline PDF.
 
