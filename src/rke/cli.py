@@ -180,11 +180,32 @@ def _prepare_scierc_graph() -> int:
     return 0
 
 
-def _train_baseline(kind: str) -> int:
+def _train_baseline(kind: str, corpus: str) -> int:
     from rke.baselines.train import train_crf, train_re
     config = _read_config(PROJECT_ROOT / "configs" / "models" / "baselines.json")
-    result = train_crf(PROJECT_ROOT, config) if kind == "crf" else train_re(PROJECT_ROOT, config)
+    result = train_crf(PROJECT_ROOT, config, corpus) if kind == "crf" else train_re(PROJECT_ROOT, config, corpus)
     print(json.dumps({"best": result["best"], "artifact": str(result["artifact"].relative_to(PROJECT_ROOT))}, ensure_ascii=False))
+    return 0
+
+
+def _freeze_scier() -> int:
+    from rke.baselines.freeze import write_scier_freeze
+
+    payload = write_scier_freeze(PROJECT_ROOT)
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _predict_baselines(corpus: str, split: str, allow_reread: bool) -> int:
+    from rke.baselines.train import predict_scier_split, predict_split
+
+    if corpus == "scier":
+        written = predict_scier_split(PROJECT_ROOT, split, allow_reread=allow_reread)
+    elif corpus == "scierc":
+        written = predict_split(PROJECT_ROOT, split)
+    else:
+        raise SystemExit(f"Corpus non pris en charge : {corpus}")
+    print(json.dumps(written, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -272,8 +293,17 @@ def build_parser() -> argparse.ArgumentParser:
     prepare_scierc.add_argument("--stage", choices=("canonical", "ner", "relations", "graph"), required=True)
     prepare_scier = subparsers.add_parser("prepare-scier")
     prepare_scier.add_argument("--stage", choices=("canonical", "ner", "relations"))
-    for command in ("train-crf", "train-re", "ingest-pdf"):
-        subparsers.add_parser(command)
+    train_crf = subparsers.add_parser("train-crf")
+    train_crf.add_argument("--corpus", choices=("scierc", "scier"), default="scierc")
+    train_re = subparsers.add_parser("train-re")
+    train_re.add_argument("--corpus", choices=("scierc", "scier"), default="scierc")
+    freeze = subparsers.add_parser("freeze")
+    freeze.add_argument("--corpus", choices=("scier",), required=True)
+    predict = subparsers.add_parser("predict-baselines")
+    predict.add_argument("--corpus", choices=("scierc", "scier"), required=True)
+    predict.add_argument("--split", required=True)
+    predict.add_argument("--allow-reread", action="store_true")
+    subparsers.add_parser("ingest-pdf")
     audit = subparsers.add_parser("audit-data")
     audit.add_argument("--corpus", choices=("scier", "scierc"), required=True)
     evaluate = subparsers.add_parser("evaluate")
@@ -319,9 +349,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 _prepare_scier_relations()
         return 0
     if args.command == "train-crf":
-        return _train_baseline("crf")
+        return _train_baseline("crf", args.corpus)
     if args.command == "train-re":
-        return _train_baseline("re")
+        return _train_baseline("re", args.corpus)
+    if args.command == "freeze":
+        return _freeze_scier()
+    if args.command == "predict-baselines":
+        return _predict_baselines(args.corpus, args.split, args.allow_reread)
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
 
 

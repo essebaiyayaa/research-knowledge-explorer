@@ -1,4 +1,4 @@
-"""Réglage dev et entraînement des baselines SciERC, sans lecture de test."""
+"""Réglage dev et entraînement des baselines, sans lecture de test ni de test_ood."""
 
 from __future__ import annotations
 
@@ -30,6 +30,41 @@ from rke.evaluation.io import read_jsonl, sha256, write_jsonl
 
 CATEGORICAL_COLUMNS = ["head_type", "tail_type", "type_pair", "distance_bin", "orientation", "spans_overlap"]
 NUMERIC_COLUMNS = ["distance", "sentence_length"]
+
+
+def _require_corpus(corpus: str) -> str:
+    if corpus not in {"scierc", "scier"}:
+        raise ValueError(f"Corpus de baseline inconnu : {corpus}.")
+    return corpus
+
+
+def _corpus_config(config: dict[str, Any], corpus: str) -> dict[str, Any]:
+    if corpus == "scier":
+        if "scier" not in config:
+            raise ValueError("La grille SciER est absente de configs/models/baselines.json.")
+        return config["scier"]
+    return config
+
+
+def _ner_dir(project: Path, corpus: str) -> Path:
+    return project / "data" / "processed" / corpus / "v1" / "ner"
+
+
+def _rel_dir(project: Path, corpus: str) -> Path:
+    return project / "data" / "processed" / corpus / "v1" / "relations"
+
+
+def _model_root(project: Path, corpus: str) -> Path:
+    root = project / "artifacts" / "models"
+    return root if corpus == "scierc" else root / "scier"
+
+
+def _read_dev_split(path: Path) -> list[dict[str, Any]]:
+    if path.name not in {"train.jsonl", "dev.jsonl"}:
+        raise ValueError(f"Lecture interdite avant le gel : {path}.")
+    if path.parent.name in {"test", "test_ood"} or path.stem in {"test", "test_ood"}:
+        raise ValueError(f"Lecture interdite avant le gel : {path}.")
+    return read_jsonl(path)
 
 
 def _grid(values: dict[str, list[Any]]) -> list[dict[str, Any]]:
@@ -78,20 +113,22 @@ def _sentence_record(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def train_crf(project: Path, config: dict[str, Any]) -> dict[str, Any]:
+def train_crf(project: Path, config: dict[str, Any], corpus: str = "scierc") -> dict[str, Any]:
     """Règle la CRF sur dev, sauvegarde le modèle et gèle avant toute lecture de test."""
 
-    data = project / "data" / "processed" / "scierc" / "v1" / "ner"
-    artifact = project / "artifacts" / "models" / "crf"
+    corpus = _require_corpus(corpus)
+    corpus_config = _corpus_config(config, corpus)
+    data = _ner_dir(project, corpus)
+    artifact = _model_root(project, corpus) / "crf"
     artifact.mkdir(parents=True, exist_ok=True)
     _set_seed(int(config["seed"]))
     nlp = spacy.load("en_core_web_sm")
-    train = read_jsonl(data / "train.jsonl")
-    dev = read_jsonl(data / "dev.jsonl")
+    train = _read_dev_split(data / "train.jsonl")
+    dev = _read_dev_split(data / "dev.jsonl")
     x_train = [crf_sentence_features(row["tokens"], nlp) for row in train]
     y_train = [row["bio_tags"] for row in train]
     results = []
-    for params in _grid(config["crf"]["grid"]):
+    for params in _grid(corpus_config["crf"]["grid"]):
         model = sklearn_crfsuite.CRF(algorithm="lbfgs", all_possible_transitions=True, **params)
         model.fit(x_train, y_train)
         predictor = CrfNerPredictor(model, nlp, "tuning", int(config["seed"]))
@@ -103,13 +140,14 @@ def train_crf(project: Path, config: dict[str, Any]) -> dict[str, Any]:
             artifact / f"eval_dev_{len(results)}",
         )
         results.append({"params": params, "dev_f1": report["metrics"]["f1"], "metrics_path": str((artifact / f"eval_dev_{len(results)}" / "metrics.json").relative_to(project))})
+        print(json.dumps({"corpus": corpus, "model": "crf", "index": len(results) - 1, "params": params, "dev_f1": report["metrics"]["f1"]}, ensure_ascii=False), flush=True)
     best = max(results, key=lambda row: row["dev_f1"])
     model = sklearn_crfsuite.CRF(algorithm="lbfgs", all_possible_transitions=True, **best["params"])
     model.fit(x_train, y_train)
     bundle = {
         "model": model,
         "spacy_model": "en_core_web_sm",
-        "model_version": "scierc-crf-v1",
+        "model_version": f"{corpus}-crf-v1",
         "seed": int(config["seed"]),
         "features": "lower, shape, prefixes/suffixes 2-4, digit/hyphen/punct, POS spaCy, fenêtre ±2, frontières",
         "hyperparameters": best["params"],
@@ -122,7 +160,7 @@ def train_crf(project: Path, config: dict[str, Any]) -> dict[str, Any]:
         "hyperparameters": best["params"],
         "dev_f1": best["dev_f1"],
         "model_sha256": {"crf.joblib": sha256(model_path)},
-        "command": "python -m rke.cli train-crf",
+        "command": f"python -m rke.cli train-crf --corpus {corpus}",
         "grid": results,
         "best": best,
     }
@@ -147,7 +185,7 @@ def train_crf(project: Path, config: dict[str, Any]) -> dict[str, Any]:
             "--truth",
             "full",
             "--full-entities",
-            str(project / "data" / "interim" / "scierc" / "dev" / "entities.jsonl"),
+            str(project / "data" / "interim" / corpus / "dev" / "entities.jsonl"),
         ],
         artifact / "dev_report_full",
     )
@@ -157,7 +195,8 @@ def train_crf(project: Path, config: dict[str, Any]) -> dict[str, Any]:
             "artifact": "crf.joblib",
             "sha256": sha256(model_path),
             "data_sha256": {name: sha256(data / f"{name}.jsonl") for name in ("train", "dev")},
-            "config": config["crf"],
+            "config": corpus_config["crf"],
+            "corpus": corpus,
             "versions": _versions(),
             "grid": results,
             "best": best,
@@ -182,7 +221,7 @@ def _feature_frame(rows: list[dict[str, Any]]) -> pd.DataFrame:
     return pd.DataFrame([relation_feature_row(row) for row in rows])
 
 
-def _fit_lr(rows: list[dict[str, Any]], params: dict[str, Any], seed: int) -> dict[str, Any]:
+def _fit_lr(rows: list[dict[str, Any]], params: dict[str, Any], seed: int, corpus: str = "scierc") -> dict[str, Any]:
     _set_seed(seed)
     sampled = _sample(rows, params["negative_ratio"], seed)
     frame = _feature_frame(sampled)
@@ -212,7 +251,7 @@ def _fit_lr(rows: list[dict[str, Any]], params: dict[str, Any], seed: int) -> di
         "classifier": classifier,
         "label_encoder": encoder,
         "rejection_threshold": params["rejection_threshold"],
-        "model_version": "scierc-lr-v1",
+        "model_version": f"{corpus}-lr-v1",
         "seed": seed,
         "hyperparameters": params,
         "features": "TF-IDF tokens_between+phrase masquée, types, distance, orientation, contexte",
@@ -237,25 +276,25 @@ def _pipeline_predictions(
     return entities, relations
 
 
-def train_re(project: Path, config: dict[str, Any]) -> dict[str, Any]:
+def train_re(project: Path, config: dict[str, Any], corpus: str = "scierc") -> dict[str, Any]:
     """Règle la LR sur dev avec trois graines, gèle, et n'évalue que dev."""
 
-    data = project / "data" / "processed" / "scierc" / "v1" / "relations"
-    ner_data = project / "data" / "processed" / "scierc" / "v1" / "ner"
-    artifact = project / "artifacts" / "models" / "logistic_regression"
+    corpus = _require_corpus(corpus)
+    corpus_config = _corpus_config(config, corpus)
+    data = _rel_dir(project, corpus)
+    ner_data = _ner_dir(project, corpus)
+    artifact = _model_root(project, corpus) / "logistic_regression"
     artifact.mkdir(parents=True, exist_ok=True)
-    train = read_jsonl(data / "train.jsonl")
-    dev = read_jsonl(data / "dev.jsonl")
-    seeds = list(config["logistic_regression"]["seeds"])
+    train = _read_dev_split(data / "train.jsonl")
+    dev = _read_dev_split(data / "dev.jsonl")
+    seeds = list(corpus_config["logistic_regression"]["seeds"])
     results = []
-    for params in _grid(config["logistic_regression"]["grid"]):
+    for params in _grid(corpus_config["logistic_regression"]["grid"]):
         seed_rows = []
         for seed in seeds:
-            bundle = _fit_lr(train, params, seed)
-            path = artifact / f"tune_{len(results)}_{seed}.joblib"
-            joblib.dump(bundle, path)
+            bundle = _fit_lr(train, params, seed, corpus)
             pred = artifact / f"dev_{len(results)}_{seed}.jsonl"
-            write_jsonl(pred, LogisticRelationPredictor.load(path).predict_pairs(dev))
+            write_jsonl(pred, LogisticRelationPredictor(bundle).predict_pairs(dev))
             report = _run_evaluate(
                 project,
                 ["re", "--mode", "gold", "--gold", str(data / "dev.jsonl"), "--pred", str(pred)],
@@ -278,13 +317,14 @@ def train_re(project: Path, config: dict[str, Any]) -> dict[str, Any]:
                 "seeds": seed_rows,
             }
         )
+        print(json.dumps({"corpus": corpus, "model": "lr", "index": len(results) - 1, "params": params, "dev_f1_mean": results[-1]["dev_f1_mean"]}, ensure_ascii=False), flush=True)
     best = max(results, key=lambda row: row["dev_f1_mean"])
     model_hashes: dict[str, str] = {}
     final = []
-    ner_predictor = CrfNerPredictor.load(project / "artifacts" / "models" / "crf" / "crf.joblib")
-    dev_sentences = read_jsonl(ner_data / "dev.jsonl")
+    ner_predictor = CrfNerPredictor.load(_model_root(project, corpus) / "crf" / "crf.joblib")
+    dev_sentences = _read_dev_split(ner_data / "dev.jsonl")
     for seed in seeds:
-        bundle = _fit_lr(train, best["params"], seed)
+        bundle = _fit_lr(train, best["params"], seed, corpus)
         path = artifact / f"lr_seed_{seed}.joblib"
         joblib.dump(bundle, path)
         model_hashes[path.name] = sha256(path)
@@ -326,7 +366,7 @@ def train_re(project: Path, config: dict[str, Any]) -> dict[str, Any]:
         "dev_f1_mean": best["dev_f1_mean"],
         "dev_f1_std": best["dev_f1_std"],
         "model_sha256": model_hashes,
-        "command": "python -m rke.cli train-re",
+        "command": f"python -m rke.cli train-re --corpus {corpus}",
         "grid": results,
         "best": best,
         "seeds": seeds,
@@ -343,6 +383,7 @@ def train_re(project: Path, config: dict[str, Any]) -> dict[str, Any]:
             "final_dev": final,
             "versions": _versions(),
             "frozen_at": frozen["frozen_at"],
+            "corpus": corpus,
         },
     )
     return {"artifact": artifact, "grid": results, "best": best, "final": final, "frozen": frozen}
@@ -396,6 +437,58 @@ def predict_split(project: Path, split: str) -> dict[str, str]:
     seeds = json.loads((project / "artifacts" / "models" / "logistic_regression" / "frozen.json").read_text(encoding="utf-8"))["seeds"]
     for seed in seeds:
         predictor = LogisticRelationPredictor.load(project / "artifacts" / "models" / "logistic_regression" / f"lr_seed_{seed}.joblib")
+        gold_pred = out / f"lr_gold_{split}_{seed}.jsonl"
+        write_jsonl(gold_pred, predictor.predict_pairs(pairs))
+        entities, relations = _pipeline_predictions(crf, predictor, sentences)
+        entities_path = out / f"lr_pipeline_entities_{split}_{seed}.jsonl"
+        relations_path = out / f"lr_pipeline_relations_{split}_{seed}.jsonl"
+        write_jsonl(entities_path, entities)
+        write_jsonl(relations_path, relations)
+        written[f"gold_{seed}"] = str(gold_pred.relative_to(project))
+        written[f"pipeline_entities_{seed}"] = str(entities_path.relative_to(project))
+        written[f"pipeline_relations_{seed}"] = str(relations_path.relative_to(project))
+    return written
+
+
+def predict_scier_split(
+    project: Path,
+    split: str,
+    *,
+    allow_reread: bool = False,
+    command: str | None = None,
+) -> dict[str, str]:
+    """Prédit un split SciER. `test` et `test_ood` passent par le gel."""
+
+    from rke.baselines.freeze import authorize_protected_read, log_protected_read
+
+    if split not in {"dev", "test", "test_ood"}:
+        raise ValueError(f"Split SciER non pris en charge : {split}.")
+    command = command or f"python -m rke.cli predict-baselines --corpus scier --split {split}"
+    if allow_reread:
+        command += " --allow-reread"
+    ner_path = project / "data" / "processed" / "scier" / "v1" / "ner" / f"{split}.jsonl"
+    rel_path = project / "data" / "processed" / "scier" / "v1" / "relations" / f"{split}.jsonl"
+    if split in {"test", "test_ood"}:
+        authorize_protected_read(project, split, allow_reread=allow_reread)
+        log_protected_read(project, split, command, ner_path, allow_reread=allow_reread)
+        log_protected_read(project, split, command, rel_path, allow_reread=allow_reread)
+    model_root = project / "artifacts" / "models" / "scier"
+    freeze_file = project / "artifacts" / "models" / "frozen_scier.json"
+    if split != "dev" and not freeze_file.is_file():
+        raise FileNotFoundError("Le fichier de gel SciER est absent : aucune prédiction n'est écrite.")
+    out = project / "artifacts" / "predictions" / "baselines_scier"
+    out.mkdir(parents=True, exist_ok=True)
+    sentences = read_jsonl(ner_path)
+    pairs = read_jsonl(rel_path)
+    crf = CrfNerPredictor.load(model_root / "crf" / "crf.joblib")
+    ner_pred = out / f"crf_{split}.jsonl"
+    ner_entities = out / f"crf_entities_{split}.jsonl"
+    write_jsonl(ner_pred, crf.predict_rows(sentences))
+    write_jsonl(ner_entities, crf.predict([_sentence_record(row) for row in sentences]))
+    written = {"ner": str(ner_pred.relative_to(project)), "ner_entities": str(ner_entities.relative_to(project))}
+    seeds = json.loads((model_root / "logistic_regression" / "frozen.json").read_text(encoding="utf-8"))["seeds"]
+    for seed in seeds:
+        predictor = LogisticRelationPredictor.load(model_root / "logistic_regression" / f"lr_seed_{seed}.joblib")
         gold_pred = out / f"lr_gold_{split}_{seed}.jsonl"
         write_jsonl(gold_pred, predictor.predict_pairs(pairs))
         entities, relations = _pipeline_predictions(crf, predictor, sentences)
