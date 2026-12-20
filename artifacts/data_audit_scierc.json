@@ -526,7 +526,8 @@
         "pair_counts_by_nature": {
           "strict_nesting": 61,
           "partial_crossing": 0,
-          "same_span_different_types": 0
+          "same_span_different_types": 0,
+          "same_span_same_type": 0
         },
         "type_pairs_by_nature": {
           "strict_nesting": [
@@ -787,7 +788,8 @@
         "pair_counts_by_nature": {
           "strict_nesting": 7,
           "partial_crossing": 0,
-          "same_span_different_types": 0
+          "same_span_different_types": 0,
+          "same_span_same_type": 0
         },
         "type_pairs_by_nature": {
           "strict_nesting": [
@@ -968,7 +970,8 @@
         "pair_counts_by_nature": {
           "strict_nesting": 20,
           "partial_crossing": 0,
-          "same_span_different_types": 0
+          "same_span_different_types": 0,
+          "same_span_same_type": 0
         },
         "type_pairs_by_nature": {
           "strict_nesting": [
@@ -1215,7 +1218,8 @@
       "pair_counts_by_nature": {
         "strict_nesting": 88,
         "partial_crossing": 0,
-        "same_span_different_types": 0
+        "same_span_different_types": 0,
+        "same_span_same_type": 0
       },
       "type_pairs_by_nature": {
         "strict_nesting": [
