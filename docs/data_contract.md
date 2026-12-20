@@ -84,3 +84,32 @@ Les alias ne viennent que de `configs/resolution/aliases_v1.json`. `canonical_id
 ## Paquet d'ingestion
 
 Chaque document ingéré produit `data/processed/ingestion/v1/<doc_id>/` avec `documents.jsonl`, `sentences.jsonl`, `entities.jsonl`, `relations.jsonl`, `persons.jsonl`, `organizations.jsonl`, `authored.jsonl`, `affiliated_with.jsonl`, `cites.jsonl`, `mentions.jsonl` et `MANIFEST.json`. Les schémas `graph_*_record.json` acceptent des champs optionnels de provenance : `match_method`, `metadata_source`, `quality_flags`, `element_type`, `selection_method`, `head_canonical_id`, `tail_canonical_id`. Ces ajouts sont rétrocompatibles avec l'export gold ; `schema_version` reste `1.0`.
+
+## Conflits d'orientation
+
+Une paire non ordonnée de mentions filtrées est classée dans une seule catégorie :
+
+| Catégorie | Définition | Règle proposée, non appliquée |
+|---|---|---|
+| (a) | Relation symétrique (`CONJUNCTION`, `COMPARE`) prédite avec le même label dans les deux sens. | Garder une seule arête non orientée, sans doublon. |
+| (b) | Relation orientée prédite avec le même label dans les deux sens. | Garder le score le plus élevé ; en cas d'égalité, le plus petit `relation_id`. |
+| (c) | Deux labels différents pour la même paire non ordonnée. | Garder le score le plus élevé ; en cas d'égalité, le plus petit `relation_id`. |
+
+Ces règles doivent être évaluées sur SciERC dev avec `evaluate.py` avant toute adoption. Aucune n'est appliquée au paquet actuel.
+
+## Mentions `garbled_text`
+
+Une mention reçoit `garbled_text` si au moins 60 % de ses tokens ont un seul caractère et qu'elle compte au moins 4 tokens, ou si elle n'a aucun mot de 3 lettres ou plus et compte au moins 2 tokens. `ID` reste valide. Les seuils ne sont réglés sur aucun test annoté. Les mentions marquées restent dans `data/interim/ingestion/<doc_id>/entities_garbled.jsonl` et ne sont pas écrites dans le paquet graphe. Les relations dont une extrémité est marquée sont aussi absentes du paquet.
+
+## Échantillon d'annotation de résolution
+
+`data/interim/ingestion/resolution_sample.csv` tire 80 paires avec la graine 11, après exclusion des mentions `garbled_text`. Les strates sont :
+
+| Strate | Définition | Taille visée |
+|---|---|---|
+| A | Paires fusionnées dont les deux mentions ont exactement la même chaîne. | 10 |
+| B | Paires fusionnées dont les écritures diffèrent (casse, pluriel, déterminant, ponctuation). | jusqu'à 30 |
+| C | Paires non fusionnées mais proches : `possible_match`, ou similarité RapidFuzz du nom normalisé entre 80 inclus et le seuil 90 exclu. | jusqu'à 25 |
+| D | Paires de même type non fusionnées hors C, tirées au hasard, pour estimer les fusions manquées. | le reste jusqu'à 80 |
+
+Si A, B ou C a moins de paires disponibles, le manque est complété par D. Les tailles de population ci-dessous portent sur les 3 PDF d'essai, hors `garbled_text` : A = 495, B = 120, C = 220, D = 55554. L'échantillon tiré contient A = 10, B = 30, C = 25, D = 15. Aucune strate n'était trop petite.

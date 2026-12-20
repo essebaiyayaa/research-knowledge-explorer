@@ -49,6 +49,7 @@ Aucun indicateur ne bloque le traitement. Ils sont écrits dans `quality_flags` 
 | `few_references` | Le nombre de `biblStruct` est strictement inférieur à `few_references_max` (`10`). |
 | `ocr_noise_suspected` | Un titre de section ou une phrase contient `~`, `°` ou le caractère de remplacement Unicode. |
 | `figure_titles_as_sections` | Un titre de section hors abstract contient `[`, `]`, `~` ou `---`, commence ou finit par un caractère non alphanumérique, ou compte plus de 12 mots. |
+| `garbled_text` | Mention dont au moins 60 % des tokens ont un seul caractère avec au moins 4 tokens, ou qui n'a aucun mot de 3 lettres ou plus et au moins 2 tokens. `ID` n'est pas marqué. Ces mentions restent dans le fichier d'audit et sortent du paquet graphe. |
 
 ## Sorties
 
