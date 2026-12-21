@@ -1,6 +1,17 @@
 # Research Knowledge Explorer
 
+Point d'entrée documentaire : [docs/GUIDE.md](docs/GUIDE.md).
+
 Socle du bloc données, baselines et ingestion du projet. Le projet utilise Python 3.11 uniquement.
+
+## Prérequis d'exécution
+
+Version courte. Le détail est dans [docs/GUIDE.md](docs/GUIDE.md#prérequis-dexécution).
+
+1. **Installation.** Python 3.11, environnement virtuel, `pip install -r requirements.txt`, puis `pip install -e .`. Les commandes exactes sont dans la section Installation ci-dessous. Entraîner ou évaluer un modèle demande les données préparées, pas GROBID ni OpenAlex. Ingérer un PDF demande en plus GROBID et soit une clé OpenAlex, soit `--no-openalex`.
+2. **GROBID.** Image `grobid/grobid:0.9.1-crf`, port `8070`, option `--ulimit core=0`. Lancement : `scripts/run_grobid.ps1` ou `scripts/run_grobid.sh`. Vérification : `GET /api/isalive`. Le nom de l'image est dans `configs/ingestion.yaml`. L'image CRF seulement est un écart avec le plan, dû à l'espace disque ; l'image full se choisit en changeant `grobid_image`.
+3. **OpenAlex.** Clé personnelle gratuite dans un `.env` local (`OPENALEX_API_KEY`, modèle `.env.example`), jamais commitée, jamais partagée dans un message. Les 3 documents fournis sont en cache et ne demandent aucune clé. `--no-openalex` permet de continuer, avec des métadonnées et des citations moins complètes.
+4. **Que faut-il pour faire quoi.** Charger les paquets existants : aucun service. Entraîner ou évaluer : données seulement. Ingérer un nouveau PDF : GROBID et clé OpenAlex, ou `--no-openalex`.
 
 ## Installation
 
