@@ -133,6 +133,9 @@ Les paquets des 3 PDF ont été régénérés avec la configuration actuelle, `r
 - Les 80 labels ont été réconciliés, puis `pair-034` a été corrigé. Après cette correction, le nombre de désaccords est 0.
 - Les baselines ne sont pas optimisées pour l'ingestion PDF.
 - En pipeline, les relations prédites sont souvent fausses ; l'évaluation d'orientation ci-dessus porte sur les entités gold de SciERC dev, pas sur le pipeline PDF.
+- Le filtre `garbled_text` a été relu à la main sur les 50 mentions retirées (1 + 47 + 2). Les 47 mentions de l'article 2 sont illisibles : 5 formules ou symboles, et 42 fragments d'un bloc encodé extrait d'une figure du PDF. La mention de l'article 1 est aussi illisible.
+- Faux positifs connus : 2 mentions `N E C` de l'article 3, lettres séparées par l'extraction. Aucune relation ne les touche, donc le graphe n'en est pas affecté.
+- Une exception générale « lettres majuscules isolées » a été étudiée et rejetée, car elle réintroduirait 13 fragments illisibles de l'article 2 (`J A T`, `O R S`, `L T U`, `E T A D U`).
 
 ## Décisions restantes
 
