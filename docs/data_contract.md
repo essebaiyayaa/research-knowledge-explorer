@@ -18,6 +18,8 @@ Pour SciER, les indices PLM sont globaux au document et la borne finale est incl
 
 Les exemples NER plats SciERC v1 sont dans `data/processed/scierc/v1/ner/` et suivent `schemas/ner_example.json`. Les champs `entities` contiennent seulement les entités encodées dans BIO ; `dropped_entities` rend traçables les entités retirées par la règle de chevauchement. La valeur sentinelle `-100` n'est jamais écrite dans ces fichiers : le modèle à sous-tokens l'ajoutera côté entraînement.
 
+Les fichiers `dropped_entities_train.jsonl` et `dropped_entities_dev.jsonl` du même dossier sont des fichiers d'audit des entités retirées de l'aplatissement BIO. Aucun schéma n'est publié pour ces fichiers. Chaque ligne décrit une entité retirée et porte les champs suivants : `schema_version`, `example_id`, `corpus`, `split`, `doc_id`, `source_doc_id`, `sentence_id`, `entity_id`, `token_start`, `token_end`, `type`, `containing_entity_id` (l'entité conservée qui contient le span retiré) et `reason` (`overlap_longest_span`).
+
 Les exemples NER plats SciER v1 sont dans `data/processed/scier/v1/ner/`. SciER n'a aucun chevauchement d'entités : le BIO est complet, `dropped_entities` est vide et le plafond de rappel mesuré vaut `1.0` sur `train`, `dev`, `test` et `test_ood`. Les types restent `Dataset`, `Method` et `Task`.
 
 `sentence_record.split` accepte `train`, `dev`, `test`, `test_ood` et `inference`. `inference` est réservé aux phrases extraites d'un PDF et porte `corpus: "ingestion"`.

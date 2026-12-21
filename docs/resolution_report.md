@@ -34,10 +34,10 @@ Les mesures utilisent `label` après réconciliation. Les intervalles sont des i
 |---|---|---:|---:|---:|---|
 | A | précision (`same` parmi les fusions) | 10 | 10 | 1.0 | [0.7224598312333834, 1.0] |
 | B | précision (`same` parmi les fusions) | 29 | 30 | 0.9666666666666667 | [0.8332924860304112, 0.9940915620051425] |
-| C | fusions manquées (`same` parmi les non-fusions proches) | 7 | 25 | 0.28 | [0.1428367383738157, 0.47576971896558296] |
-| D | `same` parmi les non-fusions hors C | 0 | 15 | 0.0 | [-1.3877787807814457e-17, 0.20388926630434784] |
+| C | fusions manquées (`same` parmi les non-fusions proches) | 7 | 25 | 0.28 | [0.14283673837381572, 0.47576971896558296] |
+| D | `same` parmi les non-fusions hors C | 0 | 15 | 0.0 | [0.0, 0.20388926630434784] |
 
-La borne inférieure de D est numériquement nulle ; la valeur négative vient de l'arithmétique flottante.
+La borne inférieure de D est écrite `0.0` ; la valeur négative brute est un artefact numérique.
 
 ### Précision repondérée des strates A et B
 
@@ -51,7 +51,7 @@ Poids de population : A 495, B 120, total 615.
 
 ### Strate C
 
-La proportion de `same` dans l'échantillon C est 7/25 = 0.28, intervalle de Wilson [0.1428367383738157, 0.47576971896558296]. Multipliée par la population 220, cela donne 61.6 paires. Ce produit est une indication descriptive, pas une estimation validée hors échantillon.
+La proportion de `same` dans l'échantillon C est 7/25 = 0.28, intervalle de Wilson [0.14283673837381572, 0.47576971896558296]. Multipliée par la population 220, cela donne 61.6 paires. Ce produit est une indication descriptive, pas une estimation validée hors échantillon.
 
 ### Strate D, règle de trois
 
@@ -111,13 +111,13 @@ Les fusions manquées de la strate C suggèrent les entrées de `configs/resolut
 
 Conflits observés dans les prédictions gold dev : 150 paires, dont 111 de catégorie (a), 26 de catégorie (b) et 13 de catégorie (c). Pour le mode gold, l'égalité de score est départagée par le plus petit `pair_id`, faute de `relation_id` dans les prédictions de paires.
 
-| Variante | F1 strict | F1 bornes seules | TP / FP / FN strict |
-|---|---|---|---|
-| avant toute règle | 0.4435564435564435 | 0.4435564435564435 | 222 / 324 / 233 |
-| après (a) | 0.4435564435564435 | 0.4435564435564435 | 222 / 324 / 233 |
-| après (b) | 0.43897435897435894 | 0.43897435897435894 | 214 / 306 / 241 |
-| après (c) | 0.4453441295546559 | 0.4453441295546559 | 220 / 313 / 235 |
-| après (a), (b) et (c) | 0.4407484407484408 | 0.4407484407484408 | 212 / 295 / 243 |
+| Variante | F1 strict | F1 bornes seules | TP / FP / FN strict | Fichier |
+|---|---|---|---|---|
+| avant toute règle | 0.4435564435564435 | 0.4435564435564435 | 222 / 324 / 233 | `artifacts/metrics/orientation_dev/before/metrics.json` |
+| après (a) | 0.4435564435564435 | 0.4435564435564435 | 222 / 324 / 233 | `artifacts/metrics/orientation_dev/a/metrics.json` |
+| après (b) | 0.43897435897435894 | 0.43897435897435894 | 214 / 306 / 241 | `artifacts/metrics/orientation_dev/b/metrics.json` |
+| après (c) | 0.4453441295546559 | 0.4453441295546559 | 220 / 313 / 235 | `artifacts/metrics/orientation_dev/c/metrics.json` |
+| après (a), (b) et (c) | 0.4407484407484408 | 0.4407484407484408 | 212 / 295 / 243 | `artifacts/metrics/orientation_dev/abc/metrics.json` |
 
 La règle (a) ne change pas le F1 gold, parce que l'évaluateur traite déjà `COMPARE` et `CONJUNCTION` comme non orientées. La règle (b) baisse le F1. La règle (c) le monte légèrement. L'application conjointe baisse le F1.
 
