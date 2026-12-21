@@ -26,3 +26,6 @@ garbled_single_char_ratio: 0.60
 garbled_min_tokens: 4
 garbled_min_word_letters: 3
 resolve_orientation_conflicts: false
+ner_predictor:
+relation_predictor:
+predictor_args:

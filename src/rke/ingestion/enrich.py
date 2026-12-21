@@ -33,11 +33,14 @@ def enrich_document(
     *,
     openalex_client: Any = None,
     no_openalex: bool = False,
+    interim_root: Path | None = None,
+    package_root: Path | None = None,
 ) -> dict[str, Any]:
     document = ingest_result["document"]
     parsed = ingest_result.get("parsed") or {}
     doc_id = document["document_id"]
-    interim = project / "data" / "interim" / "ingestion" / doc_id
+    interim_base = Path(interim_root) if interim_root is not None else project / "data" / "interim" / "ingestion"
+    interim = interim_base / doc_id
     resolution = resolve_document_sync(
         openalex_client, {**parsed, "year": document.get("year")}, no_openalex=no_openalex
     )
@@ -361,6 +364,7 @@ def enrich_document(
             "cites": cites,
             "mentions": mentions_edges,
         },
+        output_root=package_root,
     )
     return {
         "document": document,

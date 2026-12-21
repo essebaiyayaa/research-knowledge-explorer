@@ -28,8 +28,11 @@ def write_document_package(
     project: Path,
     doc_id: str,
     payload: dict[str, Any],
+    *,
+    output_root: Path | None = None,
 ) -> Path:
-    output = project / "data" / "processed" / "ingestion" / "v1" / doc_id
+    root = Path(output_root) if output_root is not None else project / "data" / "processed" / "ingestion" / "v1"
+    output = root / doc_id
     output.mkdir(parents=True, exist_ok=True)
     files = {
         "documents.jsonl": payload["documents"],

@@ -14,6 +14,11 @@ from rke.baselines.candidates import candidate_pairs_from_entities
 from rke.evaluation.io import sha256, write_jsonl
 from rke.ids import build_relation_id
 from rke.inference.predictors import NerPredictor, RelationPredictor
+from rke.inference.validation import (
+    stamp_predictor_identity,
+    validate_external_ner_output,
+    validate_external_relation_output,
+)
 from rke.ingestion.defaults import load_scierc_baselines
 from rke.ingestion.grobid import GrobidClient, GrobidError
 from rke.ingestion.metadata import quality_flags
@@ -75,6 +80,8 @@ def ingest_pdf(
     run_models: bool = True,
     openalex_client: Any = None,
     no_openalex: bool = False,
+    interim_root: Path | None = None,
+    cache_root: Path | None = None,
 ) -> dict[str, Any]:
     """Ingère un PDF et écrit les sorties intermédiaires, sans doublon de phrase."""
 
@@ -83,14 +90,15 @@ def ingest_pdf(
     digest = sha256(pdf_path)
     doc_id = digest
     source_doc_id = pdf_path.name
-    interim = project / "data" / "interim" / "ingestion"
+    interim = Path(interim_root) if interim_root is not None else project / "data" / "interim" / "ingestion"
+    cache = Path(cache_root) if cache_root is not None else interim
     status_path = interim / "status.jsonl"
     document_dir = interim / doc_id
     parser = TeiParser()
     grobid = client or GrobidClient(
         str(config["grobid_url"]),
-        interim / "cache",
-        interim / "tei",
+        cache / "cache",
+        cache / "tei",
         timeout_seconds=float(config["timeout_seconds"]),
         max_retries=int(config["max_retries"]),
         retry_backoff_seconds=float(config["retry_backoff_seconds"]),
@@ -292,6 +300,9 @@ def ingest_pdf(
         ner_predictor = ner or loaded_ner
         relation_predictor = relations or loaded_re
         entities = ner_predictor.predict(sentences)
+        if ner is not None:
+            entities = stamp_predictor_identity(list(entities), ner_predictor)
+            entities = validate_external_ner_output(project, sentences, entities)
         by_sentence: dict[tuple[str, str], list[dict[str, Any]]] = {}
         for entity in entities:
             by_sentence.setdefault((entity["doc_id"], entity["sentence_id"]), []).append(entity)
@@ -301,6 +312,11 @@ def ingest_pdf(
         for sentence in sentences:
             sentence_entities = by_sentence.get((sentence["doc_id"], sentence["sentence_id"]), [])
             predicted = relation_predictor.predict(sentence, sentence_entities)
+            if relations is not None:
+                predicted = stamp_predictor_identity(list(predicted), relation_predictor)
+                predicted = validate_external_relation_output(
+                    project, sentence, sentence_entities, predicted
+                )
             for row in predicted:
                 row = {**row, "page": page_by_sentence.get((sentence["doc_id"], sentence["sentence_id"]))}
                 if float(row["score"]) >= min_score:

@@ -189,6 +189,13 @@ def _train_baseline(kind: str, corpus: str) -> int:
 
 
 def _ingest_pdf(args: argparse.Namespace) -> int:
+    from rke.inference.loading import (
+        PredictorLoadError,
+        load_ner_predictor,
+        load_relation_predictor,
+        parse_predictor_args,
+    )
+    from rke.inference.validation import PredictorOutputError
     from rke.ingestion.config import load_ingestion_config
     from rke.ingestion.pipeline import ingest_pdf
 
@@ -207,19 +214,48 @@ def _ingest_pdf(args: argparse.Namespace) -> int:
     from rke.ingestion.openalex import MissingOpenAlexKey, build_openalex_client
 
     try:
+        predictor_args = parse_predictor_args(
+            list(args.predictor_arg or []) or config.get("predictor_args")
+        )
+        ner_path = args.ner_predictor or config.get("ner_predictor")
+        relation_path = args.relation_predictor or config.get("relation_predictor")
+        ner_predictor = (
+            load_ner_predictor(str(ner_path), predictor_args, project=PROJECT_ROOT) if ner_path else None
+        )
+        relation_predictor = (
+            load_relation_predictor(str(relation_path), predictor_args, project=PROJECT_ROOT)
+            if relation_path
+            else None
+        )
+    except PredictorLoadError as error:
+        raise SystemExit(str(error)) from error
+
+    output_dir = _project_path(args.output_dir) if args.output_dir is not None else None
+    interim_root = (output_dir / "interim") if output_dir is not None else None
+    package_root = (output_dir / "packages") if output_dir is not None else None
+    cache_root = (PROJECT_ROOT / "data" / "interim" / "ingestion") if output_dir is not None else None
+
+    try:
         openalex_client = build_openalex_client(PROJECT_ROOT, config, no_openalex=args.no_openalex)
     except MissingOpenAlexKey as error:
         raise SystemExit(str(error)) from error
     reports = []
     for pdf in pdfs:
-        result = ingest_pdf(
-            PROJECT_ROOT,
-            pdf,
-            config,
-            run_models=not args.skip_models,
-            openalex_client=openalex_client,
-            no_openalex=args.no_openalex,
-        )
+        try:
+            result = ingest_pdf(
+                PROJECT_ROOT,
+                pdf,
+                config,
+                ner=ner_predictor,
+                relations=relation_predictor,
+                run_models=not args.skip_models,
+                openalex_client=openalex_client,
+                no_openalex=args.no_openalex,
+                interim_root=interim_root,
+                cache_root=cache_root,
+            )
+        except PredictorOutputError as error:
+            raise SystemExit(str(error)) from error
         if result["state"]["state"] == "parsed":
             enriched = enrich_document(
                 PROJECT_ROOT,
@@ -227,6 +263,8 @@ def _ingest_pdf(args: argparse.Namespace) -> int:
                 config,
                 openalex_client=openalex_client,
                 no_openalex=args.no_openalex,
+                interim_root=interim_root,
+                package_root=package_root,
             )
             result["document"] = enriched["document"]
             result["enrichment"] = enriched
@@ -247,7 +285,7 @@ def _ingest_pdf(args: argparse.Namespace) -> int:
                 "elapsed_seconds": result["elapsed_seconds"],
             }
         )
-    if pdfs:
+    if pdfs and output_dir is None:
         write_resolution_sample(PROJECT_ROOT, config)
     print(json.dumps(reports, ensure_ascii=False, indent=2))
     return 0
@@ -374,6 +412,10 @@ def build_parser() -> argparse.ArgumentParser:
     ingest.add_argument("--section-mode", choices=("abstract_only", "key_sections", "full_text"))
     ingest.add_argument("--skip-models", action="store_true")
     ingest.add_argument("--no-openalex", action="store_true")
+    ingest.add_argument("--ner-predictor")
+    ingest.add_argument("--relation-predictor")
+    ingest.add_argument("--predictor-arg", action="append", default=[])
+    ingest.add_argument("--output-dir", type=Path)
     audit = subparsers.add_parser("audit-data")
     audit.add_argument("--corpus", choices=("scier", "scierc"), required=True)
     evaluate = subparsers.add_parser("evaluate")
