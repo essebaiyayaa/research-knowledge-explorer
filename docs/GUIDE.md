@@ -70,7 +70,7 @@ SciER s'arrête aux étapes `canonical`, `ner` et `relations`. Seul SciERC alime
 | `notebooks/` | Notebooks d'exploration, de baselines et d'ingestion. |
 | `configs/datasets/` | Labels, chemins et listes de types. |
 | `configs/graph/` | Mappings SciERC vers le vocabulaire du graphe. |
-| `configs/ingestion.yaml` | GROBID, OpenAlex, seuils de filtrage et de résolution. |
+| `configs/ingestion.yaml` | GROBID, OpenAlex, seuils de filtrage et de résolution, prédicteurs optionnels. |
 | `configs/models/baselines.json` | Grilles et hyperparamètres des baselines. |
 | `configs/resolution/` | Alias validés (`aliases_v1.json`, encore vide) et propositions. |
 | `schemas/` | JSON Schema Draft 2020-12, y compris `graph_*_record.json`. |
@@ -178,11 +178,95 @@ Conséquences de `--no-openalex` : `metadata_source` vaut `grobid`, le statut Op
 
 ### Membre Deep Learning
 
-Lire la section [Prérequis d'exécution](#prérequis-dexécution), partie Installation. Les données d'entraînement sont `data/processed/scierc/v1/ner/`, `data/processed/scierc/v1/relations/`, `data/processed/scier/v1/ner/` et `data/processed/scier/v1/relations/`. Le format de prédiction est dans `docs/prediction_format.md`. L'évaluation commune est `python -m rke.cli evaluate`, documentée dans le README. Les modèles destinés à l'ingestion doivent implémenter `NerPredictor` et `RelationPredictor` dans `src/rke/inference/predictors.py`. Les scores de référence sont dans `docs/results_baselines.md`.
+Lire la section [Prérequis d'exécution](#prérequis-dexécution), partie Installation. Les données d'entraînement sont `data/processed/scierc/v1/ner/`, `data/processed/scierc/v1/relations/`, `data/processed/scier/v1/ner/` et `data/processed/scier/v1/relations/`. Le format de prédiction est dans `docs/prediction_format.md`. L'évaluation commune est `python -m rke.cli evaluate`, documentée dans le README. Les modèles destinés à l'ingestion doivent implémenter `NerPredictor` et `RelationPredictor` dans `src/rke/inference/predictors.py`. Le branchement dans `ingest-pdf` est décrit dans la section Brancher ses propres modèles. Les scores de référence sont dans `docs/results_baselines.md`.
 
 ### Membre graphe
 
 Lire la section [Prérequis d'exécution](#prérequis-dexécution) en entier, y compris GROBID dans Docker Compose. Les paquets d'ingestion sont `data/processed/ingestion/v1/<doc_id>/`. Les schémas sont `schemas/graph_*_record.json`. Les règles du contrat sont dans `docs/data_contract.md` et `docs/decisions.md`. L'ingestion depuis l'API réutilise `python -m rke.cli ingest-pdf` : GROBID doit répondre sur `grobid_url`, et OpenAlex exige la clé ou `--no-openalex`. Les paquets déjà écrits se chargent sans PDF ni API.
+
+## Brancher ses propres modèles
+
+Sans option, `ingest-pdf` charge le CRF et la régression logistique SciERC déjà entraînés. Pour utiliser d'autres modèles, sans modifier le code du dépôt, désigner deux classes par leur chemin d'import `package.module:NomDeClasse`. Les classes doivent hériter de `NerPredictor` et `RelationPredictor`. Les arguments du constructeur se passent avec `--predictor-arg cle=valeur`, répétable. Les mêmes valeurs peuvent être écrites dans `configs/ingestion.yaml` : `ner_predictor`, `relation_predictor`, `predictor_args`.
+
+Squelette minimal :
+
+```python
+from rke.ids import build_entity_id, build_relation_id
+from rke.inference.predictors import NerPredictor, RelationPredictor
+
+class MonNer(NerPredictor):
+    def __init__(self, model_path=None):
+        self.model_path = model_path
+        self.model_name = "mon_ner"
+        self.model_version = "1"
+
+    def predict(self, sentences):
+        outputs = []
+        for sentence in sentences:
+            tokens = list(sentence["tokens"])
+            if not tokens:
+                continue
+            outputs.append({
+                "schema_version": "1.0",
+                "entity_id": build_entity_id(
+                    sentence["corpus"], sentence["split"], sentence["doc_id"], sentence["sentence_id"], 0
+                ),
+                "canonical_id": None,
+                "doc_id": sentence["doc_id"],
+                "source_doc_id": sentence.get("source_doc_id"),
+                "sentence_id": sentence["sentence_id"],
+                "text": tokens[0],
+                "type": "Method",
+                "token_start": 0,
+                "token_end": 1,
+                "char_start": None,
+                "char_end": None,
+                "score": 0.91,
+                "model_name": self.model_name,
+                "model_version": self.model_version,
+                "is_gold": False,
+            })
+        return outputs
+
+class MonRe(RelationPredictor):
+    def __init__(self, model_path=None):
+        self.model_path = model_path
+        self.model_name = "mon_re"
+        self.model_version = "1"
+
+    def predict(self, sentence, entities):
+        if len(entities) < 2:
+            return []
+        return [{
+            "schema_version": "1.0",
+            "relation_id": build_relation_id(
+                sentence["corpus"], sentence["split"], sentence["doc_id"], sentence["sentence_id"], 0
+            ),
+            "head_entity_id": entities[0]["entity_id"],
+            "tail_entity_id": entities[1]["entity_id"],
+            "label": "USED-FOR",
+            "score": 0.88,
+            "evidence_sentence": sentence["text"],
+            "page": sentence.get("page"),
+            "model_name": self.model_name,
+            "model_version": self.model_version,
+            "is_gold": False,
+        }]
+```
+
+Commande :
+
+```bash
+python -m rke.cli ingest-pdf --pdf data/pdfs_local/article3.pdf --no-openalex --ner-predictor mon_paquet.modeles:MonNer --relation-predictor mon_paquet.modeles:MonRe --predictor-arg model_path=artifacts/models/mon_modele
+```
+
+`--output-dir artifacts/essai` écrit le paquet et les fichiers intermédiaires sous ce dossier, sans toucher `data/processed/ingestion/v1/`. Le cache TEI reste lu dans `data/interim/ingestion/`.
+
+Champs obligatoires de chaque `entity_record` prédit : `schema_version`, `entity_id`, `doc_id`, `sentence_id`, `text`, `type`, `token_start`, `token_end`, `char_start`, `char_end`, `is_gold` (`false`), `score`, `model_name`, `model_version`. Schéma : `schemas/entity_record.json`. La liste d'entités d'une phrase doit aussi pouvoir former un `ner_prediction` (`example_id`, `entities` avec `token_start`, `token_end`, `type`, `score`, plus `model_name` et `model_version`).
+
+Champs obligatoires de chaque `relation_record` prédit : `schema_version`, `relation_id`, `head_entity_id`, `tail_entity_id`, `label`, `evidence_sentence`, `page`, `is_gold` (`false`), `score`, `model_name`, `model_version`. Schéma : `schemas/relation_record.json`. Chaque relation doit aussi pouvoir former un `re_pair_prediction` (`pair_id`, `label`, `score`, `model_name`, `model_version`).
+
+`model_name` et `model_version` du prédicteur sont repris dans les entités et relations du paquet. Une classe qui n'hérite pas de l'interface est refusée. Une sortie invalide, par exemple un `score` manquant, arrête l'ingestion avec un message précis. Les fixtures de branchement sont `tests/fixtures/external_predictors.py`.
 
 ### Relecteur
 
