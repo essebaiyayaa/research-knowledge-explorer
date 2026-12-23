@@ -343,6 +343,222 @@ def _load_graph(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_weights(raw: str | None) -> tuple[float, float, float] | None:
+    if not raw:
+        return None
+    parts = [float(p.strip()) for p in raw.split(",") if p.strip()]
+    if len(parts) != 3:
+        raise SystemExit("--weights doit contenir 3 nombres séparés par des virgules (tfidf,specter2,graph).")
+    return (parts[0], parts[1], parts[2])
+
+
+def _build_recommender(args: argparse.Namespace) -> int:
+    from rke.graph.client import GraphClient, GraphConnectionError
+    from rke.graph.config import Neo4jConfig
+    from rke.recommender.corpus import load_corpus_from_directories, load_corpus_from_neo4j
+    from rke.recommender.hybrid import DEFAULT_HYBRID_WEIGHTS, HybridRecommender
+    from rke.recommender.specter2 import Specter2Recommender
+
+    if args.source == "neo4j":
+        config = Neo4jConfig.from_env(
+            PROJECT_ROOT / ".env",
+            uri=args.uri,
+            user=args.user,
+            password=args.password,
+            database=args.database,
+        )
+        try:
+            with GraphClient(config) as client:
+                client.verify_connectivity()
+                documents = load_corpus_from_neo4j(client)
+        except GraphConnectionError as error:
+            raise SystemExit(str(error)) from error
+    else:
+        documents = load_corpus_from_directories(
+            PROJECT_ROOT,
+            include_scierc=not args.no_scierc,
+            include_ingestion=not args.no_ingestion,
+            package_dirs=list(args.package_dir or []),
+        )
+    if not documents:
+        raise SystemExit("Aucun document trouvé pour construire l'index de recommandation.")
+    out_dir = _project_path(args.out)
+    weights = _parse_weights(args.weights) or DEFAULT_HYBRID_WEIGHTS
+    specter2 = Specter2Recommender(model_name=args.model, device=args.device, batch_size=args.batch_size)
+    recommender = HybridRecommender(specter2=specter2, weights=weights)
+    recommender.fit(documents, cache_dir=out_dir)
+    recommender.save(out_dir)
+    print(
+        json.dumps(
+            {
+                "source": args.source,
+                "documents": len(documents),
+                "model": args.model,
+                "weights": list(weights),
+                "index_dir": str(out_dir.relative_to(PROJECT_ROOT)) if out_dir.is_relative_to(PROJECT_ROOT) else str(out_dir),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def _recommend(args: argparse.Namespace) -> int:
+    from rke.recommender.hybrid import HybridRecommender
+
+    if not args.doc_id and not args.query:
+        raise SystemExit("Spécifiez --doc-id ou --query.")
+    index_dir = _project_path(args.index)
+    recommender = HybridRecommender.load(index_dir, device=args.device)
+    weights = _parse_weights(args.weights)
+    splits = [s.strip() for s in args.splits.split(",") if s.strip()] if args.splits else None
+    if args.doc_id:
+        results = recommender.recommend_for_document(
+            args.doc_id,
+            top_k=args.k,
+            mode=args.mode,
+            weights=weights,
+            splits=splits,
+            only_with_title=args.only_with_title,
+        )
+    else:
+        results = recommender.recommend_for_query(
+            args.query,
+            top_k=args.k,
+            mode=args.mode,
+            weights=weights,
+            splits=splits,
+            only_with_title=args.only_with_title,
+        )
+    print(json.dumps(results, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _build_rec_benchmark(args: argparse.Namespace) -> int:
+    from rke.inference.loading import (
+        PredictorLoadError,
+        load_ner_predictor,
+        load_relation_predictor,
+        parse_predictor_args,
+    )
+    from rke.ingestion.config import load_ingestion_config
+    from rke.ingestion.defaults import load_scierc_baselines
+    from rke.recommender.benchmark import (
+        build_citation_benchmark_queries,
+        fetch_openalex_neighborhood_docs,
+        save_benchmark_bundle,
+    )
+
+    ingestion_root = PROJECT_ROOT / "data" / "processed" / "ingestion" / "v1"
+    seed_dirs = [
+        *[p for p in sorted(ingestion_root.iterdir()) if p.is_dir() and (p / "documents.jsonl").is_file()],
+        *[_project_path(p) for p in (args.package_dir or [])],
+    ]
+    if not seed_dirs:
+        raise SystemExit("Aucun paquet PDF de départ trouvé pour construire le benchmark OpenAlex.")
+
+    cfg = load_ingestion_config(PROJECT_ROOT / "configs" / "ingestion.yaml")
+    ner_path = args.ner_predictor or cfg.get("ner_predictor")
+    rel_path = args.relation_predictor or cfg.get("relation_predictor")
+    try:
+        pred_args = parse_predictor_args(list(args.predictor_arg or []) or cfg.get("predictor_args"))
+        if ner_path and rel_path:
+            ner_pred = load_ner_predictor(str(ner_path), pred_args, project=PROJECT_ROOT)
+            rel_pred = load_relation_predictor(str(rel_path), pred_args, project=PROJECT_ROOT)
+        else:
+            ner_pred, rel_pred = load_scierc_baselines(PROJECT_ROOT)
+    except PredictorLoadError as error:
+        raise SystemExit(str(error)) from error
+
+    docs = fetch_openalex_neighborhood_docs(
+        PROJECT_ROOT,
+        seed_dirs,
+        max_works=args.max_works,
+        ner_predictor=ner_pred,
+        relation_predictor=rel_pred,
+    )
+    queries = build_citation_benchmark_queries(docs, min_relevant=args.min_relevant)
+    out_dir = _project_path(args.out)
+    docs_path, queries_path = save_benchmark_bundle(out_dir, docs, queries)
+    print(
+        json.dumps(
+            {
+                "documents": len(docs),
+                "queries": len(queries),
+                "docs_file": str(docs_path),
+                "queries_file": str(queries_path),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def _evaluate_recommender(args: argparse.Namespace) -> int:
+    from rke.recommender.benchmark import load_benchmark_documents
+    from rke.recommender.evaluate import (
+        evaluate_recommender,
+        load_benchmark_queries,
+        tune_hybrid_weights,
+    )
+    from rke.recommender.hybrid import DEFAULT_HYBRID_WEIGHTS, HybridRecommender
+    from rke.recommender.specter2 import Specter2Recommender
+
+    queries = load_benchmark_queries(_project_path(args.benchmark))
+    if not queries:
+        raise SystemExit("Aucune requête valide dans le fichier benchmark.")
+    out_dir = _project_path(args.out)
+    if args.docs is not None:
+        docs = load_benchmark_documents(_project_path(args.docs))
+        specter2 = Specter2Recommender(model_name=args.model, device=args.device, batch_size=args.batch_size)
+        recommender = HybridRecommender(specter2=specter2).fit(docs, cache_dir=out_dir / "cache")
+    else:
+        recommender = HybridRecommender.load(_project_path(args.index), device=args.device)
+
+    ks = tuple(int(k.strip()) for k in args.ks.split(",") if k.strip())
+    weights = _parse_weights(args.weights) or DEFAULT_HYBRID_WEIGHTS
+    tuning_info: dict[str, Any] | None = None
+    eval_queries = queries
+    if args.tune_weights:
+        dev_queries = [q for q in queries if q.get("split") == "dev"]
+        test_queries = [q for q in queries if q.get("split") == "test"]
+        if dev_queries and test_queries:
+            tuning_info = tune_hybrid_weights(
+                recommender,
+                dev_queries,
+                metric_k=max(ks),
+                mask_direct_citations=not args.no_mask_citations,
+            )
+            weights = tuple(tuning_info["best_weights"])  # type: ignore[assignment]
+            eval_queries = test_queries
+        else:
+            tuning_info = tune_hybrid_weights(
+                recommender,
+                queries,
+                metric_k=max(ks),
+                mask_direct_citations=not args.no_mask_citations,
+            )
+            weights = tuple(tuning_info["best_weights"])  # type: ignore[assignment]
+
+    report = evaluate_recommender(
+        recommender,
+        eval_queries,
+        ks=ks,
+        weights=weights,
+        out_dir=out_dir,
+        mask_direct_citations=not args.no_mask_citations,
+    )
+    if tuning_info is not None:
+        report["tuning"] = tuning_info
+        (out_dir / "metrics.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _freeze_scier() -> int:
     from rke.baselines.freeze import write_scier_freeze
 
@@ -501,6 +717,54 @@ def build_parser() -> argparse.ArgumentParser:
     load_graph.add_argument("--user")
     load_graph.add_argument("--password")
     load_graph.add_argument("--database")
+
+    build_rec = subparsers.add_parser("build-recommender")
+    build_rec.add_argument("--source", choices=("files", "neo4j"), default="files")
+    build_rec.add_argument("--out", type=Path, default=Path("artifacts/recommender/default"))
+    build_rec.add_argument("--model", default="allenai/specter2_base")
+    build_rec.add_argument("--device", default="auto")
+    build_rec.add_argument("--batch-size", type=int, default=16)
+    build_rec.add_argument("--weights")
+    build_rec.add_argument("--no-scierc", action="store_true")
+    build_rec.add_argument("--no-ingestion", action="store_true")
+    build_rec.add_argument("--package-dir", type=Path, action="append", default=[])
+    build_rec.add_argument("--uri")
+    build_rec.add_argument("--user")
+    build_rec.add_argument("--password")
+    build_rec.add_argument("--database")
+
+    rec = subparsers.add_parser("recommend")
+    rec.add_argument("--index", type=Path, default=Path("artifacts/recommender/default"))
+    rec.add_argument("--doc-id")
+    rec.add_argument("--query")
+    rec.add_argument("--mode", choices=("hybrid", "tfidf", "specter2", "graph"), default="hybrid")
+    rec.add_argument("--k", type=int, default=5)
+    rec.add_argument("--weights")
+    rec.add_argument("--splits")
+    rec.add_argument("--only-with-title", action="store_true")
+    rec.add_argument("--device", default="auto")
+
+    bench = subparsers.add_parser("build-rec-benchmark")
+    bench.add_argument("--out", type=Path, default=Path("data/interim/recommender/citation_benchmark"))
+    bench.add_argument("--max-works", type=int, default=50)
+    bench.add_argument("--min-relevant", type=int, default=2)
+    bench.add_argument("--package-dir", type=Path, action="append", default=[])
+    bench.add_argument("--ner-predictor")
+    bench.add_argument("--relation-predictor")
+    bench.add_argument("--predictor-arg", action="append", default=[])
+
+    eval_rec = subparsers.add_parser("evaluate-recommender")
+    eval_rec.add_argument("--benchmark", type=Path, required=True)
+    eval_rec.add_argument("--docs", type=Path)
+    eval_rec.add_argument("--index", type=Path, default=Path("artifacts/recommender/default"))
+    eval_rec.add_argument("--out", type=Path, default=Path("artifacts/metrics/recommender"))
+    eval_rec.add_argument("--model", default="allenai/specter2_base")
+    eval_rec.add_argument("--device", default="auto")
+    eval_rec.add_argument("--batch-size", type=int, default=16)
+    eval_rec.add_argument("--ks", default="5,10")
+    eval_rec.add_argument("--weights")
+    eval_rec.add_argument("--tune-weights", action="store_true")
+    eval_rec.add_argument("--no-mask-citations", action="store_true")
     return parser
 
 
@@ -540,6 +804,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _ingest_pdf(args)
     if args.command == "load-graph":
         return _load_graph(args)
+    if args.command == "build-recommender":
+        return _build_recommender(args)
+    if args.command == "recommend":
+        return _recommend(args)
+    if args.command == "build-rec-benchmark":
+        return _build_rec_benchmark(args)
+    if args.command == "evaluate-recommender":
+        return _evaluate_recommender(args)
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
 
 
