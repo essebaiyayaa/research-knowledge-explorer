@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -291,6 +291,58 @@ def _ingest_pdf(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_graph(args: argparse.Namespace) -> int:
+    from rke.graph.client import GraphClient, GraphConnectionError
+    from rke.graph.config import Neo4jConfig
+    from rke.graph.loader import (
+        load_all_ingestion_packages,
+        load_graph_directory,
+        load_scierc_graph,
+    )
+
+    if not args.scierc and not args.ingestion and not args.package_dir and not args.init_schema and not args.stats:
+        raise SystemExit(
+            "Spécifiez au moins une source (--scierc, --ingestion, --package-dir) ou --init-schema / --stats."
+        )
+
+    config = Neo4jConfig.from_env(
+        PROJECT_ROOT / ".env",
+        uri=args.uri,
+        user=args.user,
+        password=args.password,
+        database=args.database,
+    )
+    results: dict[str, Any] = {}
+    try:
+        with GraphClient(config) as client:
+            client.verify_connectivity()
+            if args.init_schema and not (args.scierc or args.ingestion or args.package_dir):
+                results["schema_statements"] = client.ensure_schema()
+            common_kwargs = {
+                "verify_manifest_flag": not args.skip_manifest_check,
+                "validate_schemas": not args.skip_schema_validation,
+                "ensure_schema_flag": not args.skip_schema,
+                "resolve_missing_concepts": args.resolve_missing_concepts,
+                "replace_existing": args.replace,
+                "batch_size": args.batch_size,
+            }
+            if args.scierc:
+                results["scierc"] = load_scierc_graph(client, PROJECT_ROOT, **common_kwargs)
+            if args.ingestion:
+                results["ingestion"] = load_all_ingestion_packages(client, PROJECT_ROOT, **common_kwargs)
+            if args.package_dir:
+                results["packages"] = [
+                    load_graph_directory(client, _project_path(path), PROJECT_ROOT, **common_kwargs)
+                    for path in args.package_dir
+                ]
+            if args.stats:
+                results["stats"] = client.get_stats()
+    except (GraphConnectionError, ValueError) as error:
+        raise SystemExit(str(error)) from error
+    print(json.dumps(results, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _freeze_scier() -> int:
     from rke.baselines.freeze import write_scier_freeze
 
@@ -433,6 +485,22 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--full-entities", type=Path)
     evaluate.add_argument("--mode", choices=("gold", "pipeline"), default="gold")
     evaluate.add_argument("--min-score", type=float)
+    load_graph = subparsers.add_parser("load-graph")
+    load_graph.add_argument("--scierc", action="store_true")
+    load_graph.add_argument("--ingestion", action="store_true")
+    load_graph.add_argument("--package-dir", type=Path, action="append", default=[])
+    load_graph.add_argument("--init-schema", action="store_true")
+    load_graph.add_argument("--skip-schema", action="store_true")
+    load_graph.add_argument("--skip-manifest-check", action="store_true")
+    load_graph.add_argument("--skip-schema-validation", action="store_true")
+    load_graph.add_argument("--resolve-missing-concepts", action="store_true")
+    load_graph.add_argument("--replace", action="store_true")
+    load_graph.add_argument("--stats", action="store_true")
+    load_graph.add_argument("--batch-size", type=int, default=500)
+    load_graph.add_argument("--uri")
+    load_graph.add_argument("--user")
+    load_graph.add_argument("--password")
+    load_graph.add_argument("--database")
     return parser
 
 
@@ -470,6 +538,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _predict_baselines(args.corpus, args.split, args.allow_reread)
     if args.command == "ingest-pdf":
         return _ingest_pdf(args)
+    if args.command == "load-graph":
+        return _load_graph(args)
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
 
 
