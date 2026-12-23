@@ -12,7 +12,9 @@ data/raw/*/*
 !data/raw/*/MANIFEST.json
 data/interim/
 data/processed/
+data/test/
 artifacts/*
+artifacts/models/dl/
 !artifacts/data_audit_*.json
 /models/
 *.pt
