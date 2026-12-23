@@ -17,6 +17,10 @@ artifacts/*
 /models/
 *.pt
 *.ckpt
+*.safetensors
+*.bin
+*.onnx
+*.zip
 *.pdf
 *.docx
 *.pptx
@@ -30,4 +34,5 @@ docs/reference/
 # Livraisons et sauvegardes locales
 handoff/
 backup/
-
+/LISEZMOI.md
+/SciER_LICENSE
