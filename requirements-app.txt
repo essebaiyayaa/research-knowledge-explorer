@@ -1,0 +1,6 @@
+neo4j
+fastapi
+uvicorn[standard]
+python-multipart
+torch
+transformers
