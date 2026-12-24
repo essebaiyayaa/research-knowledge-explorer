@@ -559,6 +559,13 @@ def _evaluate_recommender(args: argparse.Namespace) -> int:
     return 0
 
 
+def _serve_api(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    uvicorn.run("rke.api.main:app", host=args.host, port=args.port, reload=args.reload)
+    return 0
+
+
 def _freeze_scier() -> int:
     from rke.baselines.freeze import write_scier_freeze
 
@@ -765,6 +772,11 @@ def build_parser() -> argparse.ArgumentParser:
     eval_rec.add_argument("--weights")
     eval_rec.add_argument("--tune-weights", action="store_true")
     eval_rec.add_argument("--no-mask-citations", action="store_true")
+
+    serve_api = subparsers.add_parser("serve-api")
+    serve_api.add_argument("--host", default="127.0.0.1")
+    serve_api.add_argument("--port", type=int, default=8000)
+    serve_api.add_argument("--reload", action="store_true")
     return parser
 
 
@@ -812,6 +824,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _build_rec_benchmark(args)
     if args.command == "evaluate-recommender":
         return _evaluate_recommender(args)
+    if args.command == "serve-api":
+        return _serve_api(args)
     raise SystemExit(f"La commande '{args.command}' sera implémentée dans une phase ultérieure.")
 
 
