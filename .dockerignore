@@ -1,0 +1,16 @@
+.git/
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.env
+data/
+artifacts/
+notebooks/
+tests/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.pdf
+*.pt
+*.zip

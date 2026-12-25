@@ -1,0 +1,86 @@
+services:
+  neo4j:
+    image: neo4j:5-community
+    container_name: rke-neo4j
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: "${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-rke_password_123}"
+      NEO4J_server_memory_heap_initial__size: "512m"
+      NEO4J_server_memory_heap_max__size: "1G"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u \"${NEO4J_USER:-neo4j}\" -p \"${NEO4J_PASSWORD:-rke_password_123}\" \"RETURN 1\" >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  grobid:
+    image: grobid/grobid:0.9.1-crf
+    container_name: rke-grobid
+    init: true
+    ports:
+      - "8070:8070"
+    ulimits:
+      core: 0
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8070/api/isalive | grep -qi true"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: rke-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      RKE_PROJECT_ROOT: /app
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: "${NEO4J_USER:-neo4j}"
+      NEO4J_PASSWORD: "${NEO4J_PASSWORD:-rke_password_123}"
+      NEO4J_DATABASE: "${NEO4J_DATABASE:-neo4j}"
+      RKE_GROBID_URL: http://grobid:8070
+      RKE_CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
+      OPENALEX_API_KEY: "${OPENALEX_API_KEY:-}"
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./configs:/app/configs
+      - ./schemas:/app/schemas
+      - hf_cache:/root/.cache/huggingface
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      grobid:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/api/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: rke-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  neo4j_data:
+  hf_cache:

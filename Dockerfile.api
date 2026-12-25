@@ -1,0 +1,32 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    RKE_PROJECT_ROOT=/app
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt requirements-app.txt pyproject.toml ./
+
+# Installe PyTorch CPU pour alléger l'image Docker, puis les dépendances projet et API
+RUN pip install --upgrade pip \
+    && pip install --index-url https://download.pytorch.org/whl/cpu torch \
+    && pip install -r requirements.txt -r requirements-app.txt
+
+COPY src ./src
+COPY configs ./configs
+COPY schemas ./schemas
+
+RUN pip install --no-deps --no-build-isolation -e .
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+    CMD curl -fsS http://localhost:8000/api/health || exit 1
+
+CMD ["uvicorn", "rke.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
