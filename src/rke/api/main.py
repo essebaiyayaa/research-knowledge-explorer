@@ -20,9 +20,19 @@ from rke.api.graph_queries import (
     list_documents,
     search_graph,
 )
-from rke.api.ingest_service import create_ingest_job, run_ingest_job
+from rke.api.explore import (
+    compare_papers,
+    get_concept_detail,
+    get_explore_overview,
+    get_paper_graph,
+    get_relation_instances,
+    search_explorer,
+)
+from rke.api.ingest_service import create_ingest_job, run_identifier_job, run_ingest_job
 from rke.api.schemas import (
+    CompareRequest,
     DocumentDetail,
+    IngestIdentifiersRequest,
     DocumentListResponse,
     HealthResponse,
     IngestJobResponse,
@@ -41,6 +51,22 @@ def _check_grobid_alive(grobid_url: str, timeout: float = 2.0) -> bool:
         return resp.status_code == 200 and resp.text.strip().lower() == "true"
     except Exception:
         return False
+
+
+def _openalex_configured(state: AppState) -> bool:
+    try:
+        from rke.ingestion.secrets import load_openalex_key
+
+        return bool(load_openalex_key(state.settings.project_root / ".env"))
+    except Exception:
+        return False
+
+
+def _split_csv(value: str | None) -> list[str] | None:
+    if not value:
+        return None
+    items = [part.strip() for part in value.split(",") if part.strip()]
+    return items or None
 
 
 def create_app(state: AppState | None = None) -> FastAPI:
@@ -97,6 +123,7 @@ def create_app(state: AppState | None = None) -> FastAPI:
             predictor_mode=app_state.predictor_mode,
             recommender_loaded=rec is not None,
             indexed_documents=len(rec.docs) if rec is not None else 0,
+            openalex_configured=_openalex_configured(app_state),
         )
 
     @app.get("/api/stats")
@@ -253,34 +280,169 @@ def create_app(state: AppState | None = None) -> FastAPI:
             items=items,
         )
 
+    async def _accept_pdf(file: UploadFile) -> tuple[str, bytes]:
+        filename = Path(file.filename or "upload.pdf").name
+        if not filename.lower().endswith(".pdf"):
+            raise HTTPException(status_code=400, detail=f"“{filename}” is not a PDF. Only .pdf files are accepted.")
+        cfg = app_state.ingestion_config()
+        max_bytes = int(cfg.get("max_pdf_bytes", 20971520))
+        content = await file.read()
+        if not content:
+            raise HTTPException(status_code=400, detail=f"“{filename}” is empty.")
+        if len(content) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"“{filename}” is larger than the {max_bytes // (1024 * 1024)} MB limit.",
+            )
+        if not content.lstrip()[:5].startswith(b"%PDF"):
+            raise HTTPException(status_code=400, detail=f"“{filename}” is not a valid PDF file.")
+        return filename, content
+
+    def _queue_pdf(background_tasks: BackgroundTasks, filename: str, content: bytes, no_openalex: bool) -> dict[str, Any]:
+        app_state.settings.upload_dir.mkdir(parents=True, exist_ok=True)
+        safe_name = f"{uuid.uuid4().hex[:8]}_{filename}"
+        target_path = app_state.settings.upload_dir / safe_name
+        target_path.write_bytes(content)
+        job = create_ingest_job(app_state, filename)
+        background_tasks.add_task(run_ingest_job, app_state, job["job_id"], target_path, no_openalex=no_openalex)
+        return job
+
     @app.post("/api/ingest", response_model=IngestJobResponse)
     async def api_ingest_pdf(
         background_tasks: BackgroundTasks,
         file: UploadFile = File(...),
         no_openalex: bool = Form(default=False),
     ) -> IngestJobResponse:
-        filename = Path(file.filename or "upload.pdf").name
-        if not filename.lower().endswith(".pdf"):
-            raise HTTPException(status_code=400, detail="Seuls les fichiers .pdf sont acceptés.")
-        cfg = app_state.ingestion_config()
-        max_bytes = int(cfg.get("max_pdf_bytes", 20971520))
-        content = await file.read()
-        if not content:
-            raise HTTPException(status_code=400, detail="Le fichier PDF est vide.")
-        if len(content) > max_bytes:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Le fichier dépasse la taille maximale autorisée ({max_bytes} octets).",
-            )
+        filename, content = await _accept_pdf(file)
+        return IngestJobResponse(**_queue_pdf(background_tasks, filename, content, no_openalex))
 
-        app_state.settings.upload_dir.mkdir(parents=True, exist_ok=True)
-        safe_name = f"{uuid.uuid4().hex[:8]}_{filename}"
-        target_path = app_state.settings.upload_dir / safe_name
-        target_path.write_bytes(content)
+    @app.post("/api/ingest/batch", response_model=list[IngestJobResponse])
+    async def api_ingest_batch(
+        background_tasks: BackgroundTasks,
+        files: list[UploadFile] = File(...),
+        no_openalex: bool = Form(default=False),
+    ) -> list[IngestJobResponse]:
+        if len(files) > 20:
+            raise HTTPException(status_code=400, detail="At most 20 PDFs can be added at once.")
+        accepted = [await _accept_pdf(file) for file in files]
+        return [IngestJobResponse(**_queue_pdf(background_tasks, name, data, no_openalex)) for name, data in accepted]
 
-        job = create_ingest_job(app_state, filename)
-        background_tasks.add_task(run_ingest_job, app_state, job["job_id"], target_path, no_openalex=no_openalex)
-        return IngestJobResponse(**job)
+    @app.post("/api/ingest/ids", response_model=list[IngestJobResponse])
+    def api_ingest_identifiers(payload: IngestIdentifiersRequest, background_tasks: BackgroundTasks) -> list[IngestJobResponse]:
+        from rke.api.paper_fetch import PaperFetchError, parse_identifier
+
+        cleaned = [item.strip() for item in payload.identifiers if item.strip()]
+        problems = []
+        for item in cleaned:
+            try:
+                parse_identifier(item)
+            except PaperFetchError as error:
+                problems.append(str(error))
+        if problems:
+            raise HTTPException(status_code=400, detail=" ".join(problems))
+        jobs = []
+        for item in cleaned:
+            job = create_ingest_job(app_state, item, source="identifier", identifier=item)
+            background_tasks.add_task(run_identifier_job, app_state, job["job_id"], item, no_openalex=payload.no_openalex)
+            jobs.append(IngestJobResponse(**job))
+        return jobs
+
+    @app.get("/api/ingest/jobs", response_model=list[IngestJobResponse])
+    def api_ingest_jobs() -> list[IngestJobResponse]:
+        jobs = sorted(app_state.jobs.values(), key=lambda j: j.get("created_at") or 0, reverse=True)
+        return [IngestJobResponse(**job) for job in jobs]
+
+    # ---- Concept-level explorer -------------------------------------------------------
+
+    @app.get("/api/explore/overview")
+    def api_explore_overview(
+        scope: str = Query(default="uploaded", pattern="^(uploaded|benchmark|all)$"),
+        max_concepts: int = Query(default=45, ge=5, le=150),
+        min_score: float = Query(default=0.5, ge=0.0, le=1.0),
+        relations: str | None = None,
+        include_conjunction: bool = False,
+        concept_types: str | None = None,
+    ) -> dict[str, Any]:
+        return get_explore_overview(
+            app_state.graph_client,
+            scope=scope,
+            max_concepts=max_concepts,
+            min_score=min_score,
+            relations=_split_csv(relations),
+            include_conjunction=include_conjunction,
+            concept_types=_split_csv(concept_types),
+        )
+
+    @app.get("/api/explore/concept")
+    def api_explore_concept(
+        concept_id: str = Query(..., min_length=1),
+        scope: str = Query(default="all", pattern="^(uploaded|benchmark|all)$"),
+        min_score: float = Query(default=0.5, ge=0.0, le=1.0),
+        relations: str | None = None,
+        include_conjunction: bool = False,
+    ) -> dict[str, Any]:
+        detail = get_concept_detail(
+            app_state.graph_client,
+            concept_id,
+            scope=scope,
+            min_score=min_score,
+            relations=_split_csv(relations),
+            include_conjunction=include_conjunction,
+        )
+        if detail is None:
+            raise HTTPException(status_code=404, detail="Concept not found.")
+        return detail
+
+    @app.get("/api/explore/relation")
+    def api_explore_relation(
+        source: str = Query(..., min_length=1),
+        target: str = Query(..., min_length=1),
+        relation: str = Query(..., min_length=1),
+        scope: str = Query(default="all", pattern="^(uploaded|benchmark|all)$"),
+        min_score: float = Query(default=0.0, ge=0.0, le=1.0),
+        papers: str | None = None,
+    ) -> dict[str, Any]:
+        return get_relation_instances(
+            app_state.graph_client,
+            source=source,
+            target=target,
+            relation=relation,
+            scope=scope,
+            min_score=min_score,
+            paper_ids=_split_csv(papers),
+        )
+
+    @app.get("/api/explore/paper")
+    def api_explore_paper(
+        doc_id: str = Query(..., min_length=1),
+        min_score: float = Query(default=0.5, ge=0.0, le=1.0),
+        relations: str | None = None,
+        include_conjunction: bool = False,
+    ) -> dict[str, Any]:
+        graph = get_paper_graph(
+            app_state.graph_client,
+            doc_id,
+            min_score=min_score,
+            relations=_split_csv(relations),
+            include_conjunction=include_conjunction,
+        )
+        if graph is None:
+            raise HTTPException(status_code=404, detail="Paper not found.")
+        return graph
+
+    @app.get("/api/explore/search")
+    def api_explore_search(q: str = Query(..., min_length=1), limit: int = Query(default=12, ge=1, le=50)) -> dict[str, Any]:
+        return search_explorer(app_state.graph_client, q, limit=limit)
+
+    @app.post("/api/compare")
+    def api_compare(payload: CompareRequest) -> dict[str, Any]:
+        return compare_papers(
+            app_state.graph_client,
+            payload.doc_ids,
+            min_score=payload.min_score,
+            include_conjunction=payload.include_conjunction,
+            recommender=app_state.get_recommender(),
+        )
 
     @app.get("/api/ingest/{job_id}", response_model=IngestJobResponse)
     def api_ingest_status(job_id: str) -> IngestJobResponse:

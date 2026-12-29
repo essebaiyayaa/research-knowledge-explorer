@@ -15,6 +15,7 @@ class HealthResponse(BaseModel):
     predictor_mode: str
     recommender_loaded: bool
     indexed_documents: int
+    openalex_configured: bool = False
 
 
 class DocumentSummary(BaseModel):
@@ -135,3 +136,21 @@ class IngestJobResponse(BaseModel):
     predictor_mode: str | None = None
     quality_flags: list[str] = Field(default_factory=list)
     graph_counts: dict[str, int] | None = None
+    source: str = "file"
+    identifier: str | None = None
+    stage_label: str | None = None
+    progress: int = 0
+    detail: str | None = None
+    created_at: float | None = None
+    updated_at: float | None = None
+
+
+class IngestIdentifiersRequest(BaseModel):
+    identifiers: list[str] = Field(min_length=1, max_length=20)
+    no_openalex: bool = False
+
+
+class CompareRequest(BaseModel):
+    doc_ids: list[str] = Field(min_length=2, max_length=8)
+    min_score: float = Field(default=0.5, ge=0.0, le=1.0)
+    include_conjunction: bool = False

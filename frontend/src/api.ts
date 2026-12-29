@@ -1,4 +1,9 @@
 import type {
+  ComparePayload,
+  ConceptDetail,
+  ExploreSearch,
+  RelationInstances,
+  XGraph,
   DocumentDetail,
   DocumentSummary,
   GraphStats,
@@ -122,4 +127,71 @@ export const api = {
   },
 
   getIngestJob: (jobId: string) => requestJson<IngestJob>(`/api/ingest/${encodeURIComponent(jobId)}`),
+
+  ingestBatch: (files: File[], noOpenAlex: boolean) => {
+    const form = new FormData();
+    for (const file of files) form.append("files", file);
+    form.append("no_openalex", String(noOpenAlex));
+    return requestJson<IngestJob[]>("/api/ingest/batch", { method: "POST", body: form });
+  },
+
+  ingestIdentifiers: (identifiers: string[], noOpenAlex: boolean) =>
+    requestJson<IngestJob[]>("/api/ingest/ids", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifiers, no_openalex: noOpenAlex }),
+    }),
+
+  listIngestJobs: () => requestJson<IngestJob[]>("/api/ingest/jobs"),
+
+  exploreOverview: (params: {
+    scope: string;
+    maxConcepts?: number;
+    minScore?: number;
+    relations?: string[];
+    includeConjunction?: boolean;
+    conceptTypes?: string[];
+  }) => {
+    const qs = new URLSearchParams({ scope: params.scope });
+    if (params.maxConcepts) qs.set("max_concepts", String(params.maxConcepts));
+    if (params.minScore !== undefined) qs.set("min_score", String(params.minScore));
+    if (params.relations?.length) qs.set("relations", params.relations.join(","));
+    if (params.includeConjunction) qs.set("include_conjunction", "true");
+    if (params.conceptTypes?.length) qs.set("concept_types", params.conceptTypes.join(","));
+    return requestJson<XGraph>(`/api/explore/overview?${qs.toString()}`);
+  },
+
+  exploreConcept: (conceptId: string, params: { scope?: string; minScore?: number; includeConjunction?: boolean } = {}) => {
+    const qs = new URLSearchParams({ concept_id: conceptId, scope: params.scope ?? "all" });
+    if (params.minScore !== undefined) qs.set("min_score", String(params.minScore));
+    if (params.includeConjunction) qs.set("include_conjunction", "true");
+    return requestJson<ConceptDetail>(`/api/explore/concept?${qs.toString()}`);
+  },
+
+  exploreRelation: (params: { source: string; target: string; relation: string; scope?: string; papers?: string[] }) => {
+    const qs = new URLSearchParams({
+      source: params.source,
+      target: params.target,
+      relation: params.relation,
+      scope: params.scope ?? "all",
+    });
+    if (params.papers?.length) qs.set("papers", params.papers.join(","));
+    return requestJson<RelationInstances>(`/api/explore/relation?${qs.toString()}`);
+  },
+
+  explorePaper: (docId: string, params: { minScore?: number; includeConjunction?: boolean } = {}) => {
+    const qs = new URLSearchParams({ doc_id: docId });
+    if (params.minScore !== undefined) qs.set("min_score", String(params.minScore));
+    if (params.includeConjunction) qs.set("include_conjunction", "true");
+    return requestJson<XGraph>(`/api/explore/paper?${qs.toString()}`);
+  },
+
+  exploreSearch: (q: string) => requestJson<ExploreSearch>(`/api/explore/search?q=${encodeURIComponent(q)}`),
+
+  compare: (docIds: string[], includeConjunction = false) =>
+    requestJson<ComparePayload>("/api/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ doc_ids: docIds, include_conjunction: includeConjunction }),
+    }),
 };

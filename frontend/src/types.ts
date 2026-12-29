@@ -6,6 +6,7 @@ export interface HealthStatus {
   predictor_mode: string;
   recommender_loaded: boolean;
   indexed_documents: number;
+  openalex_configured?: boolean;
 }
 
 export interface GraphStats {
@@ -204,4 +205,114 @@ export interface IngestJob {
   predictor_mode: string | null;
   quality_flags: string[];
   graph_counts: Record<string, number> | null;
+  source?: string;
+  identifier?: string | null;
+  stage_label?: string | null;
+  progress?: number;
+  detail?: string | null;
+  created_at?: number | null;
+  updated_at?: number | null;
+}
+
+// ---- Concept-level explorer ---------------------------------------------------------
+
+export interface XNode {
+  id: string;
+  kind: "concept" | "paper";
+  label: string;
+  concept_type?: string;
+  papers?: number;
+  mentions?: number;
+  year?: number | null;
+  split?: string | null;
+  has_title?: boolean;
+}
+
+export interface XEdge {
+  id: string;
+  kind: "relation" | "mention" | "citation";
+  source: string;
+  target: string;
+  relation?: string;
+  symmetric?: boolean;
+  count?: number;
+  papers?: number;
+  paper_ids?: string[];
+  best_score?: number | null;
+  mean_score?: number;
+  gold?: boolean;
+}
+
+export interface XGraph {
+  center_id?: string | null;
+  nodes: XNode[];
+  edges: XEdge[];
+  scope?: string;
+  papers_in_scope?: number;
+  relations_total?: number;
+}
+
+export interface ConceptRelation extends XEdge {
+  source_label: string;
+  target_label: string;
+  source_type: string | null;
+  target_type: string | null;
+}
+
+export interface ConceptDetail {
+  concept: XNode;
+  papers: Array<{ doc_id: string; title: string; has_title: boolean; year: number | null; split: string; mentions: number }>;
+  relations: ConceptRelation[];
+  examples: Array<{ text: string; mention: string; doc_id: string; paper: string }>;
+  graph: XGraph;
+}
+
+export interface RelationInstance {
+  relation_id: string;
+  head: string;
+  tail: string;
+  head_label: string;
+  tail_label: string;
+  sentence: string;
+  score: number | null;
+  page: number | null;
+  gold: boolean;
+  model_version: string | null;
+  doc_id: string;
+  paper: string | null;
+  split: string | null;
+}
+
+export interface RelationInstances {
+  relation: string;
+  symmetric: boolean;
+  source: { id: string; name: string; type: string | null };
+  target: { id: string; name: string; type: string | null };
+  instances: RelationInstance[];
+}
+
+export interface ExploreSearch {
+  query: string;
+  concepts: Array<{ id: string; label: string; concept_type: string; papers: number }>;
+  papers: Array<{ doc_id: string; title: string; year: number | null; split: string }>;
+  authors: Array<{ id: string; name: string; paper_ids: string[] }>;
+}
+
+export interface ComparePayload {
+  papers: Array<{ doc_id: string; title: string; year: number | null; split: string; authors: string[] }>;
+  missing: string[];
+  shared_concepts: Array<{
+    id: string;
+    label: string;
+    concept_type: string;
+    per_paper: Record<string, number>;
+    papers: number;
+    global_papers: number;
+  }>;
+  statements: ConceptRelation[] & Array<{ both_shared: boolean }>;
+  citations: Array<{ from: string; to: string }>;
+  shared_references: Array<{ title: string | null; year: number | null; cited_by: string[] }>;
+  shared_authors: Array<{ name: string; papers: string[] }>;
+  similarity: Array<{ a: string; b: string; semantic: number; lexical: number }>;
+  graph: XGraph;
 }
