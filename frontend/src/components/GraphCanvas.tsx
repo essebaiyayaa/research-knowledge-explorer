@@ -140,7 +140,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
             "text-margin-y": 5,
             "text-wrap": "wrap",
             "text-max-width": "120px",
-            "min-zoomed-font-size": 7,
+            "min-zoomed-font-size": 4,
             "text-outline-color": "#ffffff",
             "text-outline-width": 3,
             "border-width": 2,

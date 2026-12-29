@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft, BookOpen, ExternalLink, FileText, GitCompare, Network, Sparkles, Waypoints } from "lucide-react";
 import { api } from "../api";
-import { CONCEPT_TYPES, conceptType, isUserPaper, modelName, relationInfo, sourceName } from "../labels";
+import { CONCEPT_TYPES, cleanLabel, conceptType, isInformative, isUserPaper, modelName, relationInfo, sourceName } from "../labels";
 import type { ConceptDetail, DocumentDetail, RelationInstances, XEdge, XNode } from "../types";
 import { ConceptChip, Confidence, ErrorBanner, Evidence, RelationSentence, Section, Spinner } from "./ui";
 import type { Navigate } from "../App";
@@ -353,7 +353,9 @@ export function KeyConcepts({
 }) {
   const grouped = CONCEPT_TYPES.map((t) => ({
     type: t,
-    items: doc.concepts.filter((c) => c.graph_type === t.code).sort((a, b) => b.mentions - a.mentions),
+    items: doc.concepts
+      .filter((c) => c.graph_type === t.code && isInformative(c.name))
+      .sort((a, b) => b.mentions - a.mentions),
   })).filter((g) => g.items.length > 0);
   if (!grouped.length) return <p className="muted">No concepts were extracted from this paper.</p>;
   return (
@@ -365,7 +367,7 @@ export function KeyConcepts({
             {g.items.slice(0, perType).map((c) => (
               <ConceptChip
                 key={c.canonical_id}
-                label={c.name}
+                label={cleanLabel(c.name)}
                 type={c.graph_type}
                 count={c.mentions}
                 onClick={() => onFocusConcept(c.canonical_id)}
@@ -394,7 +396,13 @@ export function PaperRelations({
   const rows = useMemo(() => {
     const seen = new Set<string>();
     const out: DocumentDetail["relations"] = [];
-    const sorted = [...doc.relations].sort((a, b) => (b.score ?? 1) - (a.score ?? 1));
+    // Informative relations first ("used for", "evaluates", …), "mentioned together with" last.
+    const priority: Record<string, number> = {
+      USED_FOR: 0, EVALUATE_FOR: 0, PART_OF: 1, HYPONYM_OF: 1, FEATURE_OF: 1, COMPARE: 2, CONJUNCTION: 3,
+    };
+    const sorted = [...doc.relations]
+      .filter((r) => isInformative(r.head_text) && isInformative(r.tail_text))
+      .sort((a, b) => (priority[a.graph_label] ?? 2) - (priority[b.graph_label] ?? 2) || (b.score ?? 1) - (a.score ?? 1));
     for (const r of sorted) {
       const sym = relationInfo(r.graph_label).symmetric;
       const a = r.head_text.toLowerCase();
@@ -417,9 +425,9 @@ export function PaperRelations({
           return (
             <li key={r.relation_id}>
               <RelationSentence
-                head={r.head_text}
+                head={cleanLabel(r.head_text)}
                 headType={r.head_type}
-                tail={r.tail_text}
+                tail={cleanLabel(r.tail_text)}
                 tailType={r.tail_type}
                 relation={r.graph_label}
                 onHead={onFocusConcept && headId ? () => onFocusConcept(headId) : undefined}

@@ -21,6 +21,7 @@ export function CompareView({ initialDocIds, navigate }: { initialDocIds: string
   const [error, setError] = useState<string | null>(null);
   const [relation, setRelation] = useState<XEdge | null>(null);
   const [graphFull, setGraphFull] = useState(false);
+  const [allPairs, setAllPairs] = useState(false);
   const canvasRef = useRef<GraphCanvasHandle | null>(null);
 
   useEffect(() => {
@@ -78,6 +79,10 @@ export function CompareView({ initialDocIds, navigate }: { initialDocIds: string
 
   const tint = useMemo(() => Object.fromEntries(selected.map((id, i) => [id, PAPER_TINTS[i % PAPER_TINTS.length]])), [selected]);
   const shortTitle = (id: string) => truncate(titles[id] ?? "Paper", 60);
+  const semRange = useMemo<[number, number]>(() => {
+    const values = (data?.similarity ?? []).map((s) => s.semantic);
+    return values.length ? [Math.min(...values), Math.max(...values)] : [0, 1];
+  }, [data]);
   const nodeLabels = useMemo(
     () => Object.fromEntries((data?.graph.nodes ?? []).map((n) => [n.id, n])) as Record<string, XNode>,
     [data]
@@ -189,6 +194,7 @@ export function CompareView({ initialDocIds, navigate }: { initialDocIds: string
                   <tbody>
                     {[...data.similarity]
                       .sort((a, b) => b.semantic - a.semantic)
+                      .slice(0, allPairs ? undefined : 6)
                       .map((s) => (
                         <tr key={`${s.a}-${s.b}`}>
                           <td>
@@ -199,7 +205,7 @@ export function CompareView({ initialDocIds, navigate }: { initialDocIds: string
                             </span>
                           </td>
                           <td>
-                            <Meter value={s.semantic} />
+                            <Meter value={s.semantic} range={semRange} />
                           </td>
                           <td>
                             <Meter value={s.lexical} scale={0.5} />
@@ -208,6 +214,16 @@ export function CompareView({ initialDocIds, navigate }: { initialDocIds: string
                       ))}
                   </tbody>
                 </table>
+              )}
+              {data.similarity.length > 6 && (
+                <button type="button" className="link" onClick={() => setAllPairs((v) => !v)}>
+                  {allPairs ? "Show the closest pairs only" : `Show all ${data.similarity.length} pairs`}
+                </button>
+              )}
+              {data.similarity.length > 0 && (
+                <p className="muted small">
+                  Topic similarity compares the papers' abstracts with SPECTER2; scientific papers all score high, so bars are scaled from the least to the most similar pair shown here.
+                </p>
               )}
 
               {(data.citations.length > 0 || data.shared_authors.length > 0) && (
@@ -353,8 +369,10 @@ export function CompareView({ initialDocIds, navigate }: { initialDocIds: string
   );
 }
 
-function Meter({ value, scale = 1 }: { value: number; scale?: number }) {
-  const width = Math.max(2, Math.min(100, (value / scale) * 100));
+function Meter({ value, scale = 1, range }: { value: number; scale?: number; range?: [number, number] }) {
+  const width = range
+    ? 12 + 88 * (range[1] > range[0] ? (value - range[0]) / (range[1] - range[0]) : 1)
+    : Math.max(2, Math.min(100, (value / scale) * 100));
   return (
     <span className="meter" title={value.toFixed(3)}>
       <span className="meter-fill" style={{ width: `${width}%` }} />

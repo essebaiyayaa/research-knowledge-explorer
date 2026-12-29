@@ -215,3 +215,30 @@ export function splitEvidence(sentence: string, head: string, tail: string): Arr
 export function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
+
+const GENERIC = new Set([
+  "-", "approach", "approaches", "algorithm", "algorithms", "framework", "frameworks", "it", "its", "they", "them",
+  "this", "that", "these", "those", "which", "one", "ones", "method", "methods", "model", "models", "system",
+  "systems", "technique", "techniques", "task", "tasks", "problem", "problems", "work", "paper", "papers",
+  "result", "results", "data", "dataset", "datasets", "tool", "tools", "performance", "evaluation", "information",
+  "features", "feature", "set", "sets", "baseline", "baselines", "architecture", "architectures",
+]);
+
+/** Undo tokenizer spacing ("SCIB - ERT" -> "SCIB-ERT") and strip stray symbols around entity text. */
+export function cleanLabel(text: string | null | undefined): string {
+  if (!text) return "";
+  let out = text.trim();
+  out = out.replace(/\s*-\s*/g, "-").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
+  out = out.replace(/\s+([,.;:%])/g, "$1").replace(/\s*\/\s*/g, "/").replace(/\s{2,}/g, " ");
+  out = out.replace(/^[\s#*\-–—•.,;:]+/, "").replace(/[\s\-–—,;:]+$/, "");
+  // Drop an unmatched opening bracket at the end ("context learning (ICL" -> "context learning (ICL)").
+  const opens = (out.match(/\(/g) ?? []).length;
+  const closes = (out.match(/\)/g) ?? []).length;
+  if (opens > closes) out = `${out})`;
+  return out;
+}
+
+export function isInformative(text: string | null | undefined): boolean {
+  const t = cleanLabel(text);
+  return t.length >= 2 && /[a-z]/i.test(t) && !GENERIC.has(t.toLowerCase());
+}
