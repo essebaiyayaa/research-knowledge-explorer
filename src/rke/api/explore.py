@@ -238,33 +238,73 @@ def get_explore_overview(
                 e["id"],
             )
         )
-        # Interleave papers so one paper with many relations (e.g. a long benchmark table)
-        # does not fill the whole starting view: relations stated by several papers come
-        # first, then each paper's strongest relations in turn.
-        shared_edges = [e for e in all_edges if e["papers"] >= 2]
-        by_paper: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        # Interleave papers so one paper with many relations (e.g. a long benchmark table,
+        # or the same PDF uploaded twice) does not fill the whole starting view. Each group
+        # of papers stating a relation is a queue; queues take turns, the queue of
+        # relations shared by more papers going first in each round.
+        queues_by_group: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
         for e in all_edges:
-            if e["papers"] < 2:
-                by_paper[e["paper_ids"][0] if e["paper_ids"] else ""].append(e)
-        interleaved = list(shared_edges)
-        queues = [list(v) for v in by_paper.values()]
-        while any(queues):
-            for q in queues:
-                if q:
-                    interleaved.append(q.pop(0))
+            queues_by_group[tuple(e["paper_ids"])].append(e)
+        papers_with_relations = {pid for e in all_edges for pid in e["paper_ids"]}
+        if len(papers_with_relations) <= 15:
+            queues = [queues_by_group[k] for k in sorted(queues_by_group, key=lambda k: (-len(k), k))]
+            window = 15
+        else:
+            # Large collections (benchmark abstracts): build star clusters around hub
+            # concepts (linked to many other concepts across many papers), each hub with
+            # its strongest relations. Hubs take turns like papers do above.
+            weight: dict[str, float] = defaultdict(float)
+            for e in all_edges:
+                w = e["papers"] + 0.25 * e["count"]
+                weight[e["source"]] += w
+                weight[e["target"]] += w
+            hubs = sorted(weight, key=lambda n: -weight[n])[: max(4, int(max_concepts) // 6)]
+            hub_queues: dict[str, list[dict[str, Any]]] = {h: [] for h in hubs}
+            for e in all_edges:  # already strongest-first
+                for h in (e["source"], e["target"]):
+                    if h in hub_queues and len(hub_queues[h]) < 12:
+                        hub_queues[h].append(e)
+                        break
+            queues = [hub_queues[h] for h in hubs]
+            window = 12
         chosen_ids: list[str] = []
         chosen_set: set[str] = set()
-        edges = []
-        for edge in interleaved:
+        edges: list[dict[str, Any]] = []
+        budget = int(max_concepts)
+
+        def _take(edge: dict[str, Any]) -> bool:
             new_nodes = [n for n in (edge["source"], edge["target"]) if n not in chosen_set]
-            if len(chosen_set) + len(new_nodes) > int(max_concepts):
-                continue
+            if len(chosen_set) + len(new_nodes) > budget:
+                return False
             for n in new_nodes:
                 chosen_set.add(n)
                 chosen_ids.append(n)
             edges.append(edge)
-            if len(chosen_set) >= int(max_concepts) and len(edges) >= int(max_concepts) * 2:
+            return True
+
+        # Round robin over paper groups. Within a group's turn, prefer one of its strongest
+        # relations that attaches to a concept already shown, so each paper forms a cluster
+        # instead of scattered pairs.
+        while any(queues) and len(chosen_set) < budget:
+            progressed = False
+            for q in queues:
+                if not q:
+                    continue
+                pick = next(
+                    (i for i, e in enumerate(q[:window]) if e["source"] in chosen_set or e["target"] in chosen_set),
+                    0,
+                )
+                edge = q.pop(pick)
+                progressed = _take(edge) or progressed
+            if not progressed and len(chosen_set) >= budget - 1:
                 break
+        # Then every remaining relation between concepts already shown (no new nodes).
+        taken = {e["id"] for e in edges}
+        for q in queues:
+            for e in q:
+                if e["id"] not in taken and e["source"] in chosen_set and e["target"] in chosen_set:
+                    edges.append(e)
+                    taken.add(e["id"])
         ids = chosen_ids
         chosen = [info[i] for i in ids]
         if not ids:

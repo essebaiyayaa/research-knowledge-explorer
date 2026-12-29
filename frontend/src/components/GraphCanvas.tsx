@@ -287,7 +287,12 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
 
     const structureChanged =
       elements.length !== existing.size || elements.some((e) => !existing.has(e.data.id as string));
-    if (structureChanged) runLayout(!hadNodes);
+    // Lay out from scratch when the graph was replaced (few nodes kept), otherwise animate
+    // from the current positions so expansions and filter changes stay calm.
+    const keptNodes = elements.filter((e) => e.group === "nodes" && existing.has(e.data.id as string)).length;
+    const totalNodes = elements.filter((e) => e.group === "nodes").length;
+    const replaced = !hadNodes || keptNodes < Math.max(2, totalNodes * 0.4);
+    if (structureChanged) runLayout(replaced);
   }, [graph]);
 
   // Edge labels everywhere or on hover only.
